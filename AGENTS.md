@@ -79,7 +79,7 @@ and must be able to build it with the two commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBGW [--mode eo|vn] [--port 47808] [--deviceID 389019]   # Linux/macOS
+./build/BACnetExampleBGW [--mode eo|vn] [--port 47808] [--deviceID 389019] [--deviceName "<name>"]   # Linux/macOS
 .uild\Release\BACnetExampleBGW.exe [--mode eo|vn] [--port 47808]        # Windows
 ```
 
@@ -92,8 +92,9 @@ simulated Boiler (`common/` 3.1.0), `r` re-broadcast I-Am-Router-To-Network
 
 - Device is named "Chipkin Example B-GW"; objects use the series' colour names
   ("Bronze", "Bronze 2", ...); vendor id 389. Virtual devices (vn) are 389119,
-  389120, 389121, named "Chipkin Example B-GW (<slave>)" - **fixed**, not moved
-  by `--deviceID`.
+  389120, 389121, named "<gateway name> (<slave>)" - instances **fixed**, not moved
+  by `--deviceID`. `--deviceName` sets the gateway's Object_Name (default
+  "Chipkin Example B-GW"); the virtual devices' names follow it.
 - **The BACnet Surface is exactly the profile's set**: per slave an Analog
   Input (input register), a commandable Analog Output (holding register) and a
   commandable Binary Output (coil), plus Device and Network Port(s). Do not add

@@ -70,7 +70,9 @@
 // the simulated Boiler (the Failure Mode), r re-send I-Am-Router-To-Network
 // (--mode vn) or the gateway's I-Am (--mode eo).
 // Command line: --mode eo|vn, --port <n>, --deviceID <n> (the gateway's
-// instance; in --mode vn the virtual devices are fixed at 389119..389121).
+// instance; in --mode vn the virtual devices are fixed at 389119..389121),
+// --deviceName <text> (the gateway's Object_Name; the virtual devices' names
+// are built from it), --xml.
 // =============================================================================
 
 #include "CASExampleHelper.h"
@@ -99,7 +101,7 @@ using namespace CASBACnetStackExampleConstants;
 // 1. Example + device configuration
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-GW (Gateway) Example - C++";
-static const char* APP_VERSION = "2.0.0";
+static const char* APP_VERSION = "2.1.0";
 
 // Which kind of gateway this run is (Annex L.7.2 allows either).
 enum class GatewayMode {
@@ -140,12 +142,17 @@ static const uint32_t VIRTUAL_NETWORK_PORT_INSTANCE = 2; // "Network Port 1" (Ve
 // The virtual devices share the gateway's vendor.
 static const uint32_t VENDOR_IDENTIFIER = 389;
 
-// The GATEWAY's Object_Name. Object_Name must be unique across the whole
-// BACnet internetwork, and here it is a COMPILE-TIME constant while the
-// instance is configurable - ship two units and both announce the same name,
-// a spec violation. In a real product make it (and the virtual devices'
-// names, built from it below) per-unit configurable.
+// The GATEWAY's Object_Name - the DEFAULT one. Object_Name MUST BE UNIQUE ACROSS
+// THE BACNET INTERNETWORK (cl. 12.1.1.4) - two devices answering with the same
+// Object_Name is a spec violation, and nothing on the wire flags it as an error.
+// So it must be per-unit configurable, exactly like the instance: this example
+// takes it at start-up with --deviceName <text> (common/ ParseDeviceNameArg, read
+// into g_deviceName in main()); DEVICE_NAME is only what a unit announces when
+// nobody configured it. The virtual devices' names (--mode vn) are built from
+// g_deviceName, so they follow it. In your product, configure the name per unit
+// (a serial number, DIP switches, a config file, or this argument).
 static const char* DEVICE_NAME = "Chipkin Example B-GW";
+static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 
 static const char* DEVICE_DESCRIPTION_EO =
     "Chipkin CAS BACnet Stack example - B-GW (Gateway), GW-EO-B: the data of three devices "
@@ -358,7 +365,7 @@ static std::string MappedObjectDescription(const GatewayedSlave& slave, PointKin
 }
 
 static std::string VirtualDeviceName(const GatewayedSlave& slave) {
-    return std::string(DEVICE_NAME) + " (" + SimulatedForeignBus::SlaveName(slave.unitId) + ")";
+    return std::string(g_deviceName) + " (" + SimulatedForeignBus::SlaveName(slave.unitId) + ")";
 }
 
 static std::string VirtualDeviceDescription(const GatewayedSlave& slave) {
@@ -728,7 +735,7 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
     if (objectType == OBJECT_TYPE_DEVICE && objectInstance == g_deviceInstance) {
         switch (propertyIdentifier) {
             case PROPERTY_IDENTIFIER_OBJECT_NAME:
-                return ReturnCharacterString(DEVICE_NAME, value, valueElementCount, maxElementCount, encodingType);
+                return ReturnCharacterString(g_deviceName, value, valueElementCount, maxElementCount, encodingType);
             case PROPERTY_IDENTIFIER_DESCRIPTION:
                 return ReturnCharacterString(g_mode == GatewayMode::EmbeddedObjects ? DEVICE_DESCRIPTION_EO : DEVICE_DESCRIPTION_VN,
                                              value, valueElementCount, maxElementCount, encodingType);
@@ -1041,7 +1048,12 @@ int main(int argc, char** argv) {
         g_firmwareRevision = versionText;
     }
 
-    if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION)) {
+    // The help lists only the options this example reads: no --dcc-password (the
+    // DeviceCommunicationControl password is DCC_PASSWORD in this file, not a
+    // command-line option), and --deviceName (read below).
+    if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION,
+                                                   false,   // no --dcc-password
+                                                   true)) { // --deviceName
         for (int argumentIndex = 1; argumentIndex < argc; ++argumentIndex) {
             if (strcmp(argv[argumentIndex], "--version") != 0) {
                 PrintExampleCommands();
@@ -1055,6 +1067,8 @@ int main(int argc, char** argv) {
     }
     const uint16_t port = CASExampleHelper::ParsePortArg(argc, argv, 47808);
     g_deviceInstance = CASExampleHelper::ParseDeviceIdArg(argc, argv, g_deviceInstance);
+    g_deviceName = CASExampleHelper::ParseDeviceNameArg(argc, argv, DEVICE_NAME);
+    CASExampleHelper::ParseXmlLogArg(argc, argv); // --xml: dump every RX/TX frame as XML instead of one line (off by default)
     if (g_mode == GatewayMode::VirtualNetwork && FindVirtualDevice(g_deviceInstance) != NULL) {
         printf("Error: --deviceID %u is one of the virtual devices' instances (%u-%u); pick another.\n",
                g_deviceInstance, FIRST_VIRTUAL_DEVICE_INSTANCE,
@@ -1160,7 +1174,7 @@ int main(int argc, char** argv) {
 
     printf("FYI: Device %u (\"%s\") ready. Vendor ID %u. Gatewaying %u slaves on a SIMULATED "
            "foreign bus (%s). Press 'h' for help.\n",
-           g_deviceInstance, DEVICE_NAME, VENDOR_IDENTIFIER, (unsigned)SimulatedForeignBus::SLAVE_COUNT,
+           g_deviceInstance, g_deviceName, VENDOR_IDENTIFIER, (unsigned)SimulatedForeignBus::SLAVE_COUNT,
            g_mode == GatewayMode::EmbeddedObjects ? "--mode eo: objects in this device"
                                                   : "--mode vn: virtual devices 389119-389121 on network 100");
 

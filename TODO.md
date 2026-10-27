@@ -5,7 +5,8 @@ reported on every Wire Test run as a `[KNOWN GAP]` line (`tests/`), so the day
 one is fixed the test says so (`[GAP CLOSED]`): then turn it into a counted
 check and delete its entry here.
 
-Verified 2026-10-15 against the pinned stack, `6.x` @ `64b2cfac` (reports 6.0.23),
+Verified 2026-10-27 against the pinned stack, `6.x` @ `69b6249f` (reports 6.0.23;
+earlier `64b2cfac`),
 which also carries the customer-build link fix
 ([#3850](https://github.com/chipkin/cas-bacnet-stack/issues/3850)) that held the pin at
 `e6de4ffd`. Neither gap below closed at this pin.
@@ -48,3 +49,22 @@ is right. The same stack defect B-RTR reports for physical routing. Filed as
 `tests/router_test.py --mode vn` reports it; the start-up and `r`-key
 announcements, which `main.cpp` sends itself with an explicit broadcast
 address, are broadcast correctly.
+
+## Related tracked items (references for support)
+
+- **The I-Am-Router-To-Network reply is sent to the requester, not broadcast
+  (`--mode vn`).** Besides the stack defect above, `common/`'s helper sends a
+  frame marked "broadcast" to the address it was given; a fix in the shared helper
+  waits on a stack decision. (ref: `chipkin/chipkin-bacnet-testing-tool#698`,
+  `chipkin/cas-bacnet-stack#4014`)
+- **`--mode vn` has writable outputs only on the virtual devices** behind network
+  100, not on the gateway Device itself, so a BTL DS-WP-B check run against the
+  gateway's address finds nothing to write. (ref: `chipkin/chipkin-bacnet-testing-tool#361`)
+- **Clause 10 conformance rows for GW-VN-B and NM-RC-B** (34 rows) need fixtures
+  that cannot be derived from a customer project. (ref: `chipkin/chipkin-bacnet-testing-tool#735`)
+- **`--mode eo`, GW-EO-B 9.18.1.9** is an operator-driven step.
+  (ref: `chipkin/chipkin-bacnet-testing-tool#696`)
+- **The gateway answers Who-Is, ReadProperty and Who-Is-Router-To-Network while
+  DeviceCommunicationControl has disabled initiation**; it sends nothing
+  unsolicited in that state (a one-shot start-up I-Am only).
+  (ref: `chipkin/chipkin-bacnet-testing-tool#355`)

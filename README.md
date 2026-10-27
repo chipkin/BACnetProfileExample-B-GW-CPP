@@ -37,9 +37,9 @@ gateway Annex L.7.2 allows:
 - **[tests/](tests/README.md)** - the Wire Tests that prove the gateway works,
   from outside it, over BACnet/IP.
 
-> **Versions:** this document describes **example v2.0.0**, built and
-> verified against **CAS BACnet Stack 6.0.23** (`6.x` @ `64b2cfac`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.4.0**
+> **Versions:** this document describes **example v2.1.0**, built and
+> verified against **CAS BACnet Stack 6.0.23** (`6.x` @ `69b6249f`), at
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.5.0**
 > and `wiretest/` at **v0.6.0**. Running the example prints the first three -
 > if what it prints disagrees with this line, trust the program and check
 > `CHANGELOG.md`.
@@ -286,9 +286,9 @@ CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
 Expected output (`--mode eo`):
 
 ```
-BACnet B-GW (Gateway) Example - C++ v2.0.0
+BACnet B-GW (Gateway) Example - C++ v2.1.0
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.4.0
+Common helper (common/) version: 3.5.0
 Mode: eo - GW-EO-B, the slaves' data as objects in the gateway
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
@@ -315,11 +315,13 @@ firewall.
 | `--mode eo\|vn` | `eo` | `eo`: GW-EO-B, the slaves' data as objects in the gateway. `vn`: GW-VN-B, each slave a virtual device on virtual network 100. Anything else is refused. |
 | `--port <n>` | `47808` | UDP port for Network Port 1 (Vermilion). |
 | `--deviceID <n>` | `389019` | The GATEWAY's instance. **Does not move the virtual devices** (`389119`-`389121`). |
+| `--deviceName <text>` | `Chipkin Example B-GW` | The GATEWAY Device's `Object_Name`: 1..255 bytes, no control characters. It must be unique across the BACnet internetwork, so give every unit its own - BACnet requires it to be configurable, like the instance. In `--mode vn` the virtual devices' names are built from it (`<name> (Boiler)` and so on). An invalid value prints a warning and keeps the default. |
+| `--xml` | off | Print every received and sent BACnet message as an indented XML block instead of a one-line summary - very verbose, for protocol debugging. |
 | `--help`, `-h` | - | Show usage and exit. |
 | `--version` | - | Print the example, stack, and `common/` helper versions, then exit. |
 
-(`--help` also lists `--dcc-password`, a `common/` option this example does not
-read; its DeviceCommunicationControl password is the `DCC_PASSWORD` constant.)
+The DeviceCommunicationControl password is the `DCC_PASSWORD` constant in
+`main.cpp` (empty: any request is accepted), not a command-line option.
 
 ### Interactive commands
 
@@ -355,10 +357,11 @@ the record of each one failing when its feature is removed.
 | `failure_mode_test.py` | Kill a slave: eo - Reliability `communication-failure` + FAULT on its three objects (only its), values still read, writes still accepted and delivered after revive; vn - no I-Am for its virtual device. Revive: everything recovers. |
 | `router_test.py` | vn: Who-Is-Router-To-Network gets I-Am-Router-To-Network(100); a ReadProperty routed to DNET 100 reaches a virtual device and comes back with SNET 100. eo (the control): no router answer at all, while the gateway still answers a ReadProperty. |
 
-Last local run (2026-10-15, stack `6.x` @ `64b2cfac`, `common/` 3.4.0, `wiretest/`
-0.6.0): WSL Ubuntu 22.04, SOURCE build - eo 17/17, 24/24, 15/15, 2/2; vn 9/9, 27/27,
-19/19, 10/10; Windows, STATIC build - the same, except router vn 9/9 (its broadcast control needs POSIX capture). `ALL
-WIRE TESTS PASSED` on both, with the two [Known gaps](#known-gaps) reported.
+Last local run (2026-10-27, v2.1.0, stack `6.x` @ `69b6249f`, `common/` 3.5.0,
+`wiretest/` 0.6.0): Windows, SOURCE build (MSVC) - eo 17/17, 24/24, 15/15, 2/2; vn
+9/9, 27/27, 19/19, 9/9 (router vn is 9/9 on Windows: its broadcast control needs
+POSIX capture). `ALL WIRE TESTS PASSED`, with the two [Known gaps](#known-gaps)
+reported.
 
 ## Verify by hand
 

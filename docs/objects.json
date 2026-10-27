@@ -22,8 +22,7 @@
         "Max_APDU_Length_Accepted",
         "Segmentation_Supported",
         "APDU_Timeout",
-        "Number_Of_APDU_Retries",
-        "Database_Revision"
+        "Number_Of_APDU_Retries"
       ],
       "stack": [
         "Object_List",
@@ -31,9 +30,10 @@
         "Protocol_Revision",
         "Protocol_Services_Supported",
         "Protocol_Object_Types_Supported",
-        "Device_Address_Binding"
+        "Device_Address_Binding",
+        "Database_Revision"
       ],
-      "note": "THE GATEWAY device, both modes; vendor 389 (Chipkin Automation Systems); instance configurable with --deviceID. --mode eo: its Object_List is itself, Network Port 1 and the nine mapped objects below (11). --mode vn: itself and Network Ports 1 and 2 (3). The stack rows are device-wide facts only the stack knows - the protocol version and revision it implements, the services and object types it was configured with, the live object list and address-binding table. The accepted rows are the stack's configured defaults for APDU limits, segmentation, system status and database revision; an application that answered them from its own constants could contradict the stack, so this example does not"
+      "note": "THE GATEWAY device, both modes; vendor 389 (Chipkin Automation Systems); instance and Object_Name configurable at start-up with --deviceID and --deviceName. --mode eo: its Object_List is itself, Network Port 1 and the nine mapped objects below (11). --mode vn: itself and Network Ports 1 and 2 (3). The stack rows are device-wide facts only the stack knows - the protocol version and revision it implements, the services and object types it was configured with, the live object list and address-binding table, and Database_Revision, which the stack starts at 0 and increments for each object added at start-up: it reads 11 in --mode eo and 3 in --mode vn (the Object_List sizes) and stays there, because nothing creates, deletes or renames an object afterwards (commanding or relinquishing an output changes a value, not the object database). The accepted rows are the stack's configured defaults for APDU limits, segmentation and system status; an application that answered them from its own constants could contradict the stack, so this example does not"
     },
     {
       "type": "Network Port",
@@ -163,8 +163,7 @@
         "Max_APDU_Length_Accepted",
         "Segmentation_Supported",
         "APDU_Timeout",
-        "Number_Of_APDU_Retries",
-        "Database_Revision"
+        "Number_Of_APDU_Retries"
       ],
       "stack": [
         "Object_List",
@@ -172,9 +171,10 @@
         "Protocol_Revision",
         "Protocol_Services_Supported",
         "Protocol_Object_Types_Supported",
-        "Device_Address_Binding"
+        "Device_Address_Binding",
+        "Database_Revision"
       ],
-      "note": "--mode vn only: one VIRTUAL device per slave on virtual network 100 - 389119 \"Chipkin Example B-GW (Boiler)\", 389120 \"... (Air Handler)\", 389121 \"... (Chiller)\" (one entry stands for the three). Added with BACnetStack_AddDeviceToVirtualNetwork; instances fixed (not moved by --deviceID). Its Object_List is itself, the three mapped objects below and its own stack-created Network Port (5). Reached through the gateway with DNET 100, DADR = the 3-octet instance. While its slave is offline it does not answer Who-Is/Who-Has (Annex H.2.2.1); its reads are still answered (a stack gap - README Known gaps). The stack and accepted rows are as for the gateway"
+      "note": "--mode vn only: one VIRTUAL device per slave on virtual network 100 - 389119 \"Chipkin Example B-GW (Boiler)\", 389120 \"... (Air Handler)\", 389121 \"... (Chiller)\" (one entry stands for the three). Added with BACnetStack_AddDeviceToVirtualNetwork; instances fixed (not moved by --deviceID). Its Object_List is itself, the three mapped objects below and its own stack-created Network Port (5). Reached through the gateway with DNET 100, DADR = the 3-octet instance. While its slave is offline it does not answer Who-Is/Who-Has (Annex H.2.2.1); its reads are still answered (a stack gap - README Known gaps). The stack and accepted rows are as for the gateway; its Database_Revision reads 5 (its Object_List size) and stays 5"
     },
     {
       "type": "Analog Input",
