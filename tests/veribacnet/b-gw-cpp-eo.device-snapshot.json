@@ -15,7 +15,7 @@
     "vendorId": 389
   },
   "identity": {
-    "applicationSoftwareVersion": "2.1.0",
+    "applicationSoftwareVersion": "2.1.1",
     "firmwareRevision": "6.0.23.0",
     "modelName": "CAS BACnet Stack Example - B-GW",
     "objectName": "Chipkin Example B-GW",
@@ -1314,7 +1314,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "2.1.0"
+            "value": "2.1.1"
           }
         },
         "databaseRevision": {

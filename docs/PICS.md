@@ -27,7 +27,7 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-GW |
 | **Product Model Number** | CAS BACnet Stack Example - B-GW (virtual devices: `CAS BACnet Stack Example - B-GW (virtual device)`) |
-| **Application Software Version** | 2.1.0 (`APP_VERSION` in `main.cpp`) |
+| **Application Software Version** | 2.1.1 (`APP_VERSION` in `main.cpp`) |
 | **Firmware Revision** | the linked CAS BACnet Stack version (6.0.23.0 at this Stack Pin) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 |
@@ -125,7 +125,7 @@ not listed is rejected. That rejection is part of the profile boundary.
 
 Segmentation is **supported in both directions**, by the stack, on every
 device - the gateway and, in `--mode vn`, each virtual device
-(`Segmentation_Supported` = `segmented-both`): at `6.x` @ `69b6249f` the
+(`Segmentation_Supported` = `segmented-both`): at `6.x` @ `1e7dffe2b` the
 customer build compiles `STACK_OPTION_SEGMENTATION` in (stack #2992), and this
 example keeps the stack's defaults - `Max_Segments_Accepted` 16 and
 `APDU_Segment_Timeout` 5000 ms, all read on the wire. Table 12-13 footnote 1:

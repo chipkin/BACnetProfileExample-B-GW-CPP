@@ -90,7 +90,7 @@ object-name: "Chipkin Example B-GW"
 object-type: DEVICE
 apdu-segment-timeout: 5000
 apdu-timeout: 10000
-application-software-version: "2.1.0"
+application-software-version: "2.1.1"
 description: "Chipkin CAS BACnet Stack example - B-GW (Gateway), GW-VN-B: three devices on a SIMULATED foreign bus, as virtual BACnet devices on virtual network 100."
 device-address-binding: ?
 firmware-revision: "6.0.23.0"
