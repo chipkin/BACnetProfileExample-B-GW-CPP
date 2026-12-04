@@ -1,7 +1,7 @@
 # B-GW Wire Tests
 
 Tests that drive the running gateway over BACnet/IP from outside it and fail
-when its Profile Function - carrying data between a foreign bus and BACnet,
+when its gateway function - carrying data between a foreign bus and BACnet,
 and reporting a foreign device that stops answering - is removed. They put
 hand-built frames on the wire and check what comes back. They are written
 against the series' shared harness in [`../wiretest/`](../wiretest/README.md)
@@ -42,13 +42,13 @@ client (127.0.0.1, ephemeral UDP port) --BACnet/IP--> gateway, UDP --port   (BAC
 SimulatedBus                           --control----> 127.0.0.1, UDP --port + 1
 ```
 
-The foreign bus is Simulation inside the gateway process. The tests reach it
+The foreign bus is simulated inside the gateway process. The tests reach it
 through a test-only control socket (`simulation/SimulationControl.cpp`) that
 the gateway opens only when the environment variable
 `BGW_SIMULATION_CONTROL_PORT` is set - never through a command-line option,
 because nothing it does changes the gateway's BACnet behaviour; it changes
 what the pretend field devices do (`offline`, `online`, `set`, and `get` to
-look inside a register). So the Peers here are the simulated slaves, driven
+look inside a register). So the field devices here are the simulated slaves, driven
 from Python; the BACnet client is Python too.
 
 In `--mode vn` the tests learn each virtual device's address the way any
@@ -58,7 +58,7 @@ DNET 100 / DADR.
 
 ## `discovery_test.py` - discovery, the way a client does it
 
-The series' discovery Wire Test (from `BACnetProfileExample-B-SS-CPP`), on the
+The discovery Wire Test every example in this series runs, on the
 gateway started as the other scripts start it: a unicast Who-Is gets the I-Am
 of Device 389019 (sent once more, with a visible `[RETRY]` line, if no I-Am
 comes back in 3 s - Who-Is is unconfirmed and the gateway's socket can drop a
@@ -68,15 +68,15 @@ slave's Analog Input, Analog Output and Binary Output), `--mode vn` 3 (the
 Device and Network Ports 1 and 2); then every property in every object's
 `Property_List`, plus the four cl. 12.1.1.4.1 leaves out, reads as a value.
 Network Port 1 `IP_DNS_Server`, `FD_BBMD_Address` and `FD_Subscription_Lifetime`
-are checked by name (B-SS-CPP #20-#22). Only the gateway's own Device is walked:
+are checked by name (an older stack could not read them). Only the gateway's own Device is walked:
 in `--mode vn` the slaves' virtual devices 389119-389121 are separate devices,
 read by `mapping_test.py`.
 
-## `mapping_test.py` - the Profile Function (GW-EO-B / GW-VN-B, DS-RP-B, DS-WP-B)
+## `mapping_test.py` - what a B-GW is for (GW-EO-B / GW-VN-B, DS-RP-B, DS-WP-B)
 
 On slave 2 (Air Handler):
 
-- **BACnet Surface:** the gateway's Object_List holds exactly 11 objects in eo
+- **Objects:** the gateway's Object_List holds exactly 11 objects in eo
   (Device, Network Port, 3 x Analog Input / Analog Output / Binary Output) and
   3 in vn (Device and its two Network Ports); each virtual device holds 5
   (Device, the three mapped objects, its stack-created Network Port).
@@ -95,7 +95,7 @@ On slave 2 (Air Handler):
 - vn only: every virtual device answers Who-Is from network 100, and each one
   shows its own slave (389119 the Boiler, 389120 the Air Handler).
 
-## `failure_mode_test.py` - the Failure Mode
+## `failure_mode_test.py` - when a foreign device fails
 
 Slave 3 (Chiller) is pulled offline, slave 1 stays up.
 
@@ -132,7 +132,7 @@ Run 2026-10-14 against stack `6.x` @ `e6de4ffd`, STATIC build, WSL Ubuntu
 the named runs repeated (all passed before the change). Checks were added
 while this was being done, so each total is out of the test set of its day:
 21 (mapping eo) / 23 (mapping vn) for the rows down to "The virtual network";
-22 / 25 and router vn 10 for the BACnet Surface and Network Port name rows;
+22 / 25 and router vn 10 for the object-count and Network Port name rows;
 24 (mapping eo) for the range-check row. router vn stops early once no virtual
 device answers. The final set is 24 / 27 (mapping), 15 / 19 (failure_mode),
 2 / 10 (router), eo / vn.
@@ -151,6 +151,6 @@ device answers. The final set is 24 / 27 (mapping), 15 / 19 (failure_mode),
 | I-Am suppression (Who-Is not switched off for an offline virtual device) | failure_mode vn | 18/19 - I-Am from 389121 while its slave is offline |
 | The virtual network (`--mode vn` builds the eo objects instead) | router vn | 1/6 - no I-Am-Router-To-Network, no virtual devices |
 | | mapping vn | 0/1 - no virtual device answers from network 100 |
-| A B-SS template object kept (a Binary Input added beside each slave's objects) | mapping eo / vn | 21/22, 24/25 - Object_List 14 instead of 11, 6 instead of 5 |
-| The Network Port names (`Vermilion 2` case removed) | router vn | 9/10 - Network Port 2 reads `"undefined"` |
+| An extra object (a Binary Input added beside each slave's objects) | mapping eo / vn | 21/22, 24/25 - Object_List 14 instead of 11, 6 instead of 5 |
+| The Network Port names (`Vermilion 2` case removed) | router vn | 9/10 - Network Port 2 reads the stack's default name (`"undefined"` at that stack version) |
 | The Analog Output range check (any REAL accepted) | mapping eo | 22/24 - 5000.0 gets a SimpleACK and the register wraps to 50000 |

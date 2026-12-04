@@ -5,14 +5,17 @@
 // BACnet Profile Example - B-GW (Gateway) - C++
 //
 // A B-GW connects a non-BACnet network into a BACnet internetwork (135-2024
-// Annex L.7.2). Its Profile Function, in one sentence:
+// Annex L.7.2). What a B-GW is for, in one sentence:
 //
 //     The gateway polls devices on a foreign (non-BACnet) bus and presents
 //     their data as BACnet objects - reads follow the foreign values, writes
 //     are carried through to the foreign devices, and a foreign device that
 //     stops answering is reported, not hidden.
 //
-// The foreign bus here is SIMULATION (simulation/SimulatedForeignBus.cpp):
+//   https://bacnetstack.com/documentation/profiles/b-gw/
+//   https://bacnetstack.com/documentation/guides/virtual-devices/
+//
+// The foreign bus here is simulated (simulation/SimulatedForeignBus.cpp):
 // three pretend field devices ("slaves") with a Modbus-style register map,
 // each with its own poll cycle, response latency and a drifting sensor. The
 // gateway only ever talks to it through ForeignBus.h - THE SEAM. A real
@@ -37,7 +40,8 @@
 //                  Analog Input  n  "Bronze n"      <- slave n input register 0
 //                  Analog Output n  "Chartreuse n"  -> slave n holding register 0
 //                  Binary Output n  "Fuchsia n"     -> slave n coil 0
-//              (instance 1 is plain "Bronze" etc., per docs/colour-table.md).
+//              (instance 1 is plain "Bronze" etc.; the examples in this series
+//              name their objects after colours).
 //              A slave that stops answering: the three objects keep answering
 //              reads from the cache, with Reliability = COMMUNICATION_FAILURE
 //              and the FAULT flag set in Status_Flags (Annex H.2.3.2).
@@ -53,11 +57,12 @@
 //              also requires the virtual device to stay SILENT to requests
 //              directed to it; the stack has no customer export for that yet,
 //              so reads are still answered (cached value, Reliability =
-//              COMMUNICATION_FAILURE + FAULT flag). That gap is documented in
-//              the README and TODO.md.
+//              COMMUNICATION_FAILURE + FAULT flag). That gap is in TODO.md.
 //
 // BIBBs (Annex L.7.2): DS-RP-B, DS-WP-B, DM-DDB-B, DM-DOB-B, DM-DCC-B, plus
 // GW-EO-B (--mode eo) or GW-VN-B and the NM-RC-B it requires (--mode vn).
+//   https://bacnetstack.com/documentation/bibbs/gw-eo-b/
+//   https://bacnetstack.com/documentation/bibbs/gw-vn-b/
 //
 // Outputs are COMMANDABLE with a full 16-slot Priority_Array (Annex H.2.1.3).
 // The winning value is written through to the slave asynchronously: the
@@ -65,10 +70,10 @@
 // (write caching, Annex H.2.1.1), and the gateway retries until it lands -
 // including when an offline slave comes back.
 //
-// Interactive keys: h help, q quit, up/down nudge the SIMULATED Boiler's
+// Interactive keys: h help, q quit, up/down nudge the simulated Boiler's
 // sensor by 1.1 C (Analog Input 1 follows on the next poll), k kill / revive
-// the simulated Boiler (the Failure Mode), r re-send I-Am-Router-To-Network
-// (--mode vn) or the gateway's I-Am (--mode eo).
+// the simulated Boiler (a foreign device that stops answering), r re-send
+// I-Am-Router-To-Network (--mode vn) or the gateway's I-Am (--mode eo).
 // Command line: --mode eo|vn, --port <n>, --deviceID <n> (the gateway's
 // instance; in --mode vn the virtual devices are fixed at 389119..389121),
 // --deviceName <text> (the gateway's Object_Name; the virtual devices' names
@@ -81,8 +86,8 @@
                                     // LoadBACnetFunctions() before any BACnetStack_* call -
                                     // see the top of main() below.
 #include "ForeignBus.h"                      // THE SEAM to the non-BACnet network
-#include "simulation/SimulatedForeignBus.h"  // SIMULATION only: the 'k' and up/down keys
-#include "simulation/SimulationControl.h"    // SIMULATION only: the Wire Tests' back door
+#include "simulation/SimulatedForeignBus.h"  // simulation only: the 'k' and up/down keys
+#include "simulation/SimulationControl.h"    // simulation only: the Wire Tests' back door
 
 #include <chrono>
 #include <stdio.h>
@@ -98,7 +103,7 @@
 using namespace CASBACnetStackExampleConstants;
 
 // -----------------------------------------------------------------------------
-// 1. Example + device configuration
+// 1. Configuration: the gateway's identity, its mode and the virtual network
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-GW (Gateway) Example - C++";
 static const char* APP_VERSION = "2.1.1";
@@ -111,19 +116,20 @@ enum class GatewayMode {
 static GatewayMode g_mode = GatewayMode::EmbeddedObjects;
 
 // The GATEWAY device instance. BACnet requires this to be configurable, so it
-// defaults to 389019 (docs/colour-table.md) and can be overridden on the
-// command line with --deviceID. Keep it configurable in your product: it
-// must be unique across the internetwork.
+// defaults to 389019 and can be overridden on the command line with
+// --deviceID. Keep it configurable in your product: it must be unique across
+// the internetwork.
 static uint32_t g_deviceInstance = 389019;
 
 // --mode vn: the virtual devices are 389119, 389120, 389121 - the gateway's
-// number + 100 and up (docs/colour-table.md). NOT moved by --deviceID.
+// number + 100 and up. NOT moved by --deviceID.
 // CHANGE BEFORE YOU SHIP: each must be unique across the whole internetwork.
 static const uint32_t FIRST_VIRTUAL_DEVICE_INSTANCE = 389119;
 
 // --mode vn: the virtual network the virtual devices live on, and the Network
 // Port object instance the stack creates for it. Not a real, wire-configured
-// network - see BACnetStack_AddVirtualNetwork's doc comment.
+// network: it exists only inside this process.
+//   https://bacnetstack.com/documentation/api-reference/routing/
 // CHANGE BEFORE YOU SHIP: unique among every network number on the internetwork.
 static const uint16_t VIRTUAL_NETWORK_NUMBER = 100;
 static const uint32_t VIRTUAL_NETWORK_PORT_INSTANCE = 2; // "Network Port 1" (Vermilion) is 1
@@ -134,6 +140,8 @@ static const uint32_t VIRTUAL_NETWORK_PORT_INSTANCE = 2; // "Network Port 1" (Ve
 // site announcing itself as a Chipkin demo. None of it is cosmetic:
 // Object_Name must be unique across the BACnet internetwork, and Model_Name /
 // Vendor_Identifier are what a building operator uses to identify your device.
+// The full checklist for a new device:
+//   https://bacnetstack.com/documentation/getting-started/new-device-checklist/
 // -----------------------------------------------------------------------------
 
 // Your BACnet Vendor Identifier. 389 = Chipkin Automation Systems; change this
@@ -166,7 +174,8 @@ static const char* MODEL_NAME = "CAS BACnet Stack Example - B-GW";
 static const char* VIRTUAL_MODEL_NAME = "CAS BACnet Stack Example - B-GW (virtual device)";
 
 // DeviceCommunicationControl password ("" = accept any request). Change this
-// to your device's secret before shipping.
+// to your device's secret before shipping. PasswordAccepted() (section 6)
+// checks it.
 static const char* DCC_PASSWORD = "";
 
 // Firmware_Revision names the stack's version (filled in main()); the
@@ -175,7 +184,6 @@ static std::string g_firmwareRevision;
 
 // The Network Port object for the gateway's BACnet/IP port.
 static const uint32_t NETWORK_PORT_INSTANCE = 1;       // "Vermilion"
-static const uint32_t MAX_APDU_LENGTH = 1476;          // BACnet/IP APDU length
 static uint8_t g_ipAddress[4] = { 0, 0, 0, 0 };
 static uint8_t g_ipSubnetMask[4] = { 0, 0, 0, 0 };
 static uint8_t g_ipDefaultGateway[4] = { 0, 0, 0, 0 };
@@ -191,7 +199,8 @@ static const uint32_t RELIABILITY_COMMUNICATION_FAILURE = 12;
 static const uint32_t BACNET_PRIORITY_ARRAY_SIZE = 16;
 
 // -----------------------------------------------------------------------------
-// 2. The gateway's picture of the foreign bus
+// 2. The cache: what the gateway knows about each device on the foreign bus
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
 //
 // For every slave the gateway keeps a CACHE - the last value it read, the
 // values BACnet clients have commanded - and the state of its conversation
@@ -344,8 +353,9 @@ static bool ReadPrioritySlot(const Commandable* command, uint32_t propertyIdenti
     return true;
 }
 
-// The objects' names follow docs/colour-table.md: instance 1 is "Bronze",
-// instance n is "Bronze n". In --mode vn every object is instance 1.
+// The objects are named after colours, like every example in this series:
+// instance 1 is "Bronze", instance n is "Bronze n". In --mode vn every object
+// is instance 1.
 static std::string MappedObjectName(PointKind kind, uint32_t objectInstance) {
     const char* colour = (kind == PointKind::MeasuredTemperature) ? "Bronze" :
                          (kind == PointKind::Setpoint) ? "Chartreuse" : "Fuchsia";
@@ -375,7 +385,8 @@ static std::string VirtualDeviceDescription(const GatewayedSlave& slave) {
 }
 
 // -----------------------------------------------------------------------------
-// 3. Talking to the foreign bus - polling, write-through, offline detection.
+// 3. The foreign bus: polling, write-through and offline detection
+//
 // Everything here goes through ForeignBus.h, the seam.
 // -----------------------------------------------------------------------------
 
@@ -480,12 +491,27 @@ static void ServiceForeignBus() {
 }
 
 // -----------------------------------------------------------------------------
-// 4. Property "get" callbacks. The stack asks; the gateway answers from its
-// cache. Every callback dispatches on deviceInstance first: in --mode vn the
-// three virtual devices all have an Analog Input 1, and only deviceInstance
-// tells them apart. Returning false declines - the stack then answers the
-// property itself if it can (see B-ASC's main.cpp for the full essay on the
-// errorCode out-parameter and that fallback).
+// 4. Property Get callbacks: answer a client's ReadProperty from the cache
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
+//
+// The stack calls these when a client reads a property, one callback per data
+// type. Return true (and fill *value) for an (object, property) pair you serve,
+// and false for anything else. Every callback dispatches on deviceInstance
+// first: in --mode vn the three virtual devices all have an Analog Input 1, and
+// only deviceInstance tells them apart (FindMappedPoint does it for all of them).
+//
+// A false return is not always an error on the wire. The stack answers an error
+// only for the few properties it will not invent (Present_Value,
+// Number_Of_States, Relinquish_Default, Local_Date, Local_Time). For any other
+// property it substitutes a default: Object_Name "Object <type>,<instance>",
+// Units no-units, otherwise a zero value. Required Device properties such as
+// Max_APDU_Length_Accepted are answered that way, so do not end a callback with
+// an error. The last argument, errorCode, is read only when you return false:
+// set it only where this device knows the read is wrong (here, never: every
+// callback below only declines).
+//
+// Adding a point? TUTORIAL.md "Adding a point to the register map" lists every
+// edit, and why the result must be read back and compared.
 // -----------------------------------------------------------------------------
 
 bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
@@ -588,10 +614,6 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
     }
     if (deviceInstance == g_deviceInstance && objectType == OBJECT_TYPE_NETWORK_PORT &&
         objectInstance == NETWORK_PORT_INSTANCE) {
-        if (propertyIdentifier == PROPERTY_IDENTIFIER_APDU_LENGTH) {
-            *value = MAX_APDU_LENGTH;
-            return true;
-        }
         if (propertyIdentifier == PROPERTY_IDENTIFIER_REFERENCE_PORT) {
             *value = NETWORK_PORT_REFERENCE_PORT_NONE;
             return true;
@@ -654,8 +676,10 @@ bool GetPropertyOctetString(const uint32_t deviceInstance, const uint16_t object
 static bool ReturnCharacterString(const std::string& text, char* value, uint32_t* valueElementCount,
                                   const uint32_t maxElementCount, uint8_t* encodingType) {
     uint32_t length = (uint32_t)text.size();
-    if (length > maxElementCount) {
-        length = maxElementCount;
+    // The stack holds at most maxElementCount - 1 octets: a string that fills the
+    // whole buffer is refused, so cut it one octet shorter.
+    if (maxElementCount > 0 && length >= maxElementCount) {
+        length = maxElementCount - 1;
     }
     memcpy(value, text.data(), length);
     *valueElementCount = length;
@@ -692,7 +716,7 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
     // The stack creates --mode vn's other Network Ports itself (the gateway's port
     // to virtual network 100, and one inside each virtual device), but it asks
     // this callback for their Object_Name like any other object's - unanswered,
-    // they would read "undefined".
+    // they would read "Object <type>,<instance>".
     const GatewayedSlave* virtualDevice = FindVirtualDevice(deviceInstance);
     if (objectType == OBJECT_TYPE_NETWORK_PORT && propertyIdentifier == PROPERTY_IDENTIFIER_OBJECT_NAME) {
         if (deviceInstance == g_deviceInstance && objectInstance == NETWORK_PORT_INSTANCE) {
@@ -755,8 +779,13 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 }
 
 // -----------------------------------------------------------------------------
-// 5. Property "set" callbacks - DS-WP-B. A write to an output's Present_Value
-// fills one Priority_Array slot (NULL relinquishes it). The callback returns
+// 5. Property Set callbacks: accept a client's WriteProperty (DS-WP-B)
+//    https://bacnetstack.com/documentation/api-reference/property-callbacks/
+//    https://bacnetstack.com/documentation/bibbs/ds-wp-b/
+//
+// A write to an output's Present_Value fills one Priority_Array slot (NULL
+// relinquishes it). On a false return, set *errorCode to the error you mean;
+// left unset, the stack answers write-access-denied. The callback returns
 // at once - the slave gets the new winning value on the next pass of
 // ServiceForeignBus() (write caching, Annex H.2.1.1). A write while the slave
 // is offline is accepted the same way and lands when it comes back.
@@ -839,31 +868,63 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// 6. DeviceCommunicationControl callback (DM-DCC-B) - ported from B-ASC's
-// main.cpp (see there for why this callback sets *errorCode on every reject).
-// Only the GATEWAY answers it.
+// 6. DeviceCommunicationControl: a management station silences and resumes the
+//    gateway (DM-DCC-B)
+//    https://bacnetstack.com/documentation/using-the-stack/device-communication-control/
+//    https://bacnetstack.com/documentation/bibbs/dm-dcc-b/
+//
+// A management station sends DeviceCommunicationControl to tell a device to stop
+// or resume initiating messages. The CAS BACnet Stack runs the enable/disable
+// state machine (and the optional re-enable timer); this callback checks the
+// optional password and tells the application what was asked. Only the GATEWAY
+// answers it: the virtual devices do not enable the service.
+//
+// Return true to accept. On a false return, set *errorCode to the error you
+// mean, on every path. If you leave it unset, the request is answered
+// SECURITY / password-failure (the stack presets that code). The stack sends
+// optional-functionality-not-supported and service-request-denied as SERVICES
+// errors, and any other code as SECURITY / password-failure. This differs from
+// the SetProperty* callbacks, which fall back to write-access-denied.
 // -----------------------------------------------------------------------------
+
+// The DeviceCommunicationControl password check. A device with no configured
+// password (DCC_PASSWORD == "") accepts any request. The stack hands over the
+// password with its length; compare the length first, then the bytes - never
+// strcmp a BACnet CharacterString, which may legitimately contain a NUL. The
+// byte loop does not stop at the first wrong byte, but do not read it as a
+// security measure: the password crosses the wire in PLAINTEXT, so it is a
+// guard against accidents, not a security boundary. If you need real
+// protection, use BACnet/SC.
+static bool PasswordAccepted(const char* password, uint32_t passwordLength) {
+    const uint32_t requiredLength = (uint32_t)strlen(DCC_PASSWORD);
+    if (requiredLength == 0) {
+        return true; // no password required
+    }
+    if (password == NULL || passwordLength != requiredLength) {
+        return false;
+    }
+    unsigned diff = 0;
+    for (uint32_t i = 0; i < requiredLength; ++i) {
+        diff |= (unsigned)((unsigned char)password[i] ^ (unsigned char)DCC_PASSWORD[i]);
+    }
+    return diff == 0;
+}
+
 bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t enableDisable,
                                 const char* password, const uint8_t passwordLength,
                                 const bool useTimeDuration, const uint16_t timeDuration,
                                 uint32_t* errorCode) {
     if (deviceInstance != g_deviceInstance) {
+        // Not the gateway. Set *errorCode on every false return (section 6 header).
         *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
         return false;
     }
-    // Compare the password by LENGTH FIRST, then bytes - a BACnet CharacterString
-    // may contain embedded NULs, so strcmp is never safe here.
-    const size_t requiredLength = strlen(DCC_PASSWORD);
-    if (requiredLength > 0) {
-        bool matches = (password != NULL) && (passwordLength == requiredLength);
-        for (size_t characterIndex = 0; matches && characterIndex < requiredLength; ++characterIndex) {
-            matches = password[characterIndex] == DCC_PASSWORD[characterIndex];
-        }
-        if (!matches) {
-            printf("DeviceCommunicationControl: REJECTED (password failure)\n");
-            *errorCode = ERROR_CODE_PASSWORD_FAILURE;
-            return false;
-        }
+    // On a mismatch, password-failure: the stack pairs that code with Error Class
+    // SECURITY (clause 16.1.1.3.1).
+    if (!PasswordAccepted(password, passwordLength)) {
+        printf("DeviceCommunicationControl: REJECTED (password failure)\n");
+        *errorCode = ERROR_CODE_PASSWORD_FAILURE;
+        return false;
     }
     const char* action = (enableDisable == DCC_ENABLE) ? "enable (resume communication)" :
                          (enableDisable == DCC_DISABLE) ? "disable (1) - DEPRECATED, the stack will reject this" :
@@ -878,7 +939,8 @@ bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t ena
 }
 
 // -----------------------------------------------------------------------------
-// 7. Announcements and the virtual devices' discoverability (--mode vn)
+// 7. Announcements: I-Am, I-Am-Router-To-Network, and hiding an offline virtual device
+//    https://bacnetstack.com/documentation/api-reference/routing/
 // -----------------------------------------------------------------------------
 
 // A destination connection string for "the local subnet broadcast of the
@@ -922,7 +984,7 @@ static void SendIAmForVirtualDevice(const GatewayedSlave& slave) {
 // stack has no customer export to silence a virtual device's ReadProperty
 // (disabling the service would answer it with a Reject - an answer). So reads
 // are still answered, from the cache, with Reliability COMMUNICATION_FAILURE.
-// That part is a documented gap: README "Known gaps" and TODO.md.
+// That part is a gap in the stack, listed in TODO.md.
 static void SetVirtualDeviceDiscoverable(const GatewayedSlave& slave, bool discoverable) {
     if (!BACnetStack_SetServiceEnabled(slave.virtualDeviceInstance, SERVICE_WHO_IS, discoverable) ||
         !BACnetStack_SetServiceEnabled(slave.virtualDeviceInstance, SERVICE_WHO_HAS, discoverable)) {
@@ -932,7 +994,8 @@ static void SetVirtualDeviceDiscoverable(const GatewayedSlave& slave, bool disco
 }
 
 // -----------------------------------------------------------------------------
-// 8. Building the objects
+// 8. Building the devices: the mapped objects and the services each device answers
+//    https://bacnetstack.com/documentation/api-reference/objects/
 // -----------------------------------------------------------------------------
 
 // One slave's three mapped objects, on deviceInstance (the gateway in --mode
@@ -1013,7 +1076,7 @@ static void PrintExampleCommands() {
     printf("                vn: GW-VN-B, each slave a virtual device on virtual network %u.\n",
            (unsigned)VIRTUAL_NETWORK_NUMBER);
     printf("  up / down     nudge the SIMULATED Boiler's sensor by 1.1 C (Analog Input 1 follows)\n");
-    printf("  k             kill / revive the SIMULATED Boiler (slave 1) - the Failure Mode\n");
+    printf("  k             kill / revive the SIMULATED Boiler (slave 1) - its objects go to fault\n");
     printf("  r             re-send I-Am-Router-To-Network (vn) or the gateway's I-Am (eo)\n");
 }
 
@@ -1030,7 +1093,7 @@ static void NudgeSimulatedBoiler(double degrees) {
 }
 
 // -----------------------------------------------------------------------------
-// 9. main()
+// 9. main(): load the stack, create the gateway and its devices, then run it
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -1089,7 +1152,7 @@ int main(int argc, char** argv) {
         printf("FYI: could not read a local IPv4 address; Network Port IP_Address will report 0.0.0.0.\n");
     }
 
-    // --- The foreign bus (SIMULATION in this example) ------------------------
+    // --- The foreign bus (simulated in this example) -------------------------
     ForeignBus::Start();
     if (!SimulationControl::Start()) {
         return 1;
@@ -1098,6 +1161,8 @@ int main(int argc, char** argv) {
     // --- Register callbacks --------------------------------------------------
     CASExampleHelper::SetNetworkPortInstance(NETWORK_PORT_INSTANCE);
     CASExampleHelper::RegisterCommonCallbacks();
+    // The property callbacks are specific to this example (sections 4, 5 and 6).
+    // https://bacnetstack.com/documentation/api-reference/property-callbacks/
     BACnetStack_RegisterCallbackGetPropertyReal(GetPropertyReal);
     BACnetStack_RegisterCallbackGetPropertyEnumerated(GetPropertyEnumerated);
     BACnetStack_RegisterCallbackGetPropertyUnsignedInteger(GetPropertyUnsignedInteger);
@@ -1117,6 +1182,8 @@ int main(int argc, char** argv) {
     if (!EnableDeviceServices(g_deviceInstance, true)) {
         return 1;
     }
+    // The gateway's BACnet/IP port (Network Port 1, "Vermilion").
+    // https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/
     if (!BACnetStack_AddNetworkPortObject(
             g_deviceInstance, NETWORK_PORT_INSTANCE,
             NETWORK_PORT_NETWORK_TYPE_IPV4,
@@ -1144,6 +1211,7 @@ int main(int argc, char** argv) {
         // --- GW-VN-B: a virtual network, and a virtual device per slave ------
         // BACnetStack_AddVirtualNetwork turns the gateway into a virtual router
         // and creates the Network Port object for the virtual network.
+        // https://bacnetstack.com/documentation/guides/virtual-devices/
         if (!BACnetStack_AddVirtualNetwork(g_deviceInstance, VIRTUAL_NETWORK_NUMBER, VIRTUAL_NETWORK_PORT_INSTANCE)) {
             printf("Error: Failed to add virtual network %u (built without STACK_OPTION_VIRTUAL_ROUTER?).\n",
                    (unsigned)VIRTUAL_NETWORK_NUMBER);
@@ -1178,7 +1246,10 @@ int main(int argc, char** argv) {
            g_mode == GatewayMode::EmbeddedObjects ? "--mode eo: objects in this device"
                                                   : "--mode vn: virtual devices 389119-389121 on network 100");
 
-    // --- Run --------------------------------------------------------------------
+    // --- Run the stack ----------------------------------------------------------
+    // Every pass: BACnetStack_Tick() lets the stack handle what has arrived and its
+    // timers, then the gateway services the foreign bus. Nothing here blocks.
+    // https://bacnetstack.com/documentation/using-the-stack/lifecycle/
     bool running = true;
     while (running) {
         BACnetStack_Tick();

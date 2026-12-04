@@ -10,6 +10,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- **README in the series order:** "What is the B-GW (Gateway) profile?", the
+  devices, the scenario (the simulated foreign bus and its register map), what
+  the example supports, and the rest; "Verify" comes before "Wire Tests". The
+  two known gaps are summarised under "What this example supports" and
+  described in `TODO.md`, like every other example, instead of in a README
+  section of their own (#9). The README says that the test-only
+  `BGW_SIMULATION_CONTROL_PORT` variable opens a UDP port on 127.0.0.1.
+- **Links to the stack documentation on bacnetstack.com:** the B-GW profile
+  page, every BIBB in the table (GW-EO-B, GW-VN-B and NM-RC-B included),
+  virtual devices and gateways, the routing API, serving property values,
+  DeviceCommunicationControl, building the examples and presets (with what
+  `STACK_OPTION_PROFILE_B_GW` leaves out), troubleshooting and debug logging,
+  the new-device checklist, the property callbacks, the objects API, the
+  Network Port and the `BACnetStack_Tick()` lifecycle. The README's "What is
+  BACnet?" now points to the BACnet primer (#9).
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp`:** sections 1 to 9 are named by what they do. The property
+  callback and DeviceCommunicationControl sections explain the `errorCode`
+  argument here instead of pointing to another repository's `main.cpp`, and
+  the DeviceCommunicationControl comment says what 6.1.2 sends for an unset
+  `errorCode` (SECURITY / password-failure). Nothing points to
+  `docs/colour-table.md`, a file this repository does not have (#9).
+- **DeviceCommunicationControl checks its password with one
+  `PasswordAccepted()`**, the same function the other examples use.
+- **Plain words, no internal material:** "Profile Function", "Failure Mode",
+  "BACnet Surface", "Peers" and "Simulation" as a term are replaced with plain
+  words in the code, README, TUTORIAL, PICS, `docs/objects.json`, AGENTS and
+  the Wire Tests; private stack issue links, "at this Stack Pin" and history
+  notes are gone, and `TODO.md` no longer lists internal test-run items. Where
+  the code came from is in AGENTS.md. `docs/plan.md` (a stub) is removed.
+
+### Fixed
+
+- **A declined `Object_Name` is described as reading "Object <type>,<instance>"**,
+  as the stack answers at 6.x, not "undefined" (#9). The unused Network Port
+  `APDU_Length` branch is removed: the stack answers it.
+- **A CharacterString that fills the stack's buffer is cut one octet shorter**
+  (`ReturnCharacterString`): the stack holds at most `maxElementCount - 1`
+  octets and refuses a string that fills the whole buffer.
+- **AGENTS.md's Windows run line** read `.<backspace>uild\Release\...`; it is
+  `.\build\Release\...` again.
 
 ## [2.1.1] - 2026-11-02
 

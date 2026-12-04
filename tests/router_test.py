@@ -15,8 +15,7 @@ Annex H" and "shall, at a minimum, support NM-RC-B and DS-RP-B".
     reaches it: the ComplexACK comes back with SNET 100 and that device's SADR (cl. 6.5.4);
   - the 'r' key broadcasts I-Am-Router-To-Network(100) (the control for the next check);
   - KNOWN GAP: cl. 6.4.2 says I-Am-Router-To-Network is "always be transmitted with a
-    broadcast MAC address"; the stack answers unicast, to the requester (TODO.md - the
-    same stack defect B-RTR reports).
+    broadcast MAC address"; the stack answers unicast, to the requester (TODO.md).
 
 --mode eo (the control): the gateway is NOT a router - the same Who-Is-Router-To-Network
 gets no I-Am-Router-To-Network at all.
@@ -120,7 +119,7 @@ def main():
                         frame.describe() if frame else "no answer")
         wiretest.record("... naming the Boiler", read.value == "Chipkin Example B-GW (Boiler)", repr(read.value))
 
-        # The Network Ports the stack creates for the virtual network are named, not "undefined".
+        # The Network Ports the stack creates for the virtual network are named, not "Object <type>,<instance>".
         port_name = client.read_property(args.port, wiretest.OBJECT_TYPE_NETWORK_PORT, 2, wiretest.PROPERTY_OBJECT_NAME).value
         wiretest.record("the gateway's Network Port 2 (virtual network 100) is named \"Vermilion 2\"",
                         port_name == "Vermilion 2", repr(port_name))

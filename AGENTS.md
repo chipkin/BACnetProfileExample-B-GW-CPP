@@ -8,17 +8,16 @@ Guidance for AI coding agents working in this repository. See
 
 A **tutorial** C++ example that implements the BACnet **B-GW (Gateway)** device
 profile using the CAS BACnet Stack. It is one of a series - one git repo per
-BACnet profile - and meets the series' **Profile-functional** bar (series
-`docs/GLOSSARY.md`): the gateway polls three devices on a foreign bus and
+BACnet profile - and does what the profile is for: the gateway polls three devices on a foreign bus and
 presents their data as BACnet objects, carries BACnet writes back to them, and
-reports a foreign device that stops answering (the Failure Mode), all proven by
+reports a foreign device that stops answering, all proven by
 Wire Tests. It runs as either B-GW: `--mode eo` (GW-EO-B, the default) or
 `--mode vn` (GW-VN-B, a virtual device per foreign device on virtual network
 100, with the NM-RC-B that requires). The top priority is that the code reads
 like a tutorial a customer can learn from and copy-paste. Favour clarity over
 cleverness.
 
-The foreign bus is **Simulation** (in-process pretend slaves). It sits behind
+The foreign bus is **simulated** (in-process pretend slaves). It sits behind
 ONE seam, `ForeignBus.h`; a real product implements that header with its own
 driver (Modbus TCP/RTU, a PLC protocol, ...) and deletes `simulation/`.
 
@@ -30,14 +29,14 @@ This repository is self-contained:
   bus, the poll scheduler and write-through, and the BACnet callbacks.
 - `ForeignBus.h` - THE SEAM to the non-BACnet network (asynchronous
   StartRead/StartWrite/CheckTransaction).
-- `simulation/` - Simulation, outside the BACnet Surface:
+- `simulation/` - the simulation, not BACnet code:
   `SimulatedForeignBus.cpp` implements the seam with three in-memory slaves;
   `SimulationControl.cpp` is the Wire Tests' test-only control socket, opened
   only when the environment variable `BGW_SIMULATION_CONTROL_PORT` is set.
 - `tests/` - the Wire Tests (`run_wire_tests.py` runs them in both modes);
-  `wiretest/` - the series' shared Wiretest Harness, vendored like `common/`
+  `wiretest/` - the series' shared Python test harness, vendored like `common/`
   (own version + changelog; change it in every example that vendors it).
-- `TODO.md` - the known gaps (both in the stack), each reported by the Wire Tests.
+- `TODO.md` - the known gaps (outside this example), each reported by the Wire Tests.
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `README.md` - what this example is. Keep it short and about THIS example
   only.
@@ -80,12 +79,12 @@ and must be able to build it with the two commands above.
 
 ```bash
 ./build/BACnetExampleBGW [--mode eo|vn] [--port 47808] [--deviceID 389019] [--deviceName "<name>"]   # Linux/macOS
-.uild\Release\BACnetExampleBGW.exe [--mode eo|vn] [--port 47808]        # Windows
+.\build\Release\BACnetExampleBGW.exe [--mode eo|vn] [--port 47808]        # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down nudge the
 SIMULATED Boiler's sensor (Analog Input 1 follows), `k` kill / revive the
-simulated Boiler (`common/` 3.1.0), `r` re-broadcast I-Am-Router-To-Network
+simulated Boiler, `r` re-broadcast I-Am-Router-To-Network
 (vn) or the gateway's I-Am (eo).
 
 ## Conventions
@@ -95,10 +94,10 @@ simulated Boiler (`common/` 3.1.0), `r` re-broadcast I-Am-Router-To-Network
   389120, 389121, named "<gateway name> (<slave>)" - instances **fixed**, not moved
   by `--deviceID`. `--deviceName` sets the gateway's Object_Name (default
   "Chipkin Example B-GW"); the virtual devices' names follow it.
-- **The BACnet Surface is exactly the profile's set**: per slave an Analog
+- **The objects are exactly the profile's set**: per slave an Analog
   Input (input register), a commandable Analog Output (holding register) and a
   commandable Binary Output (coil), plus Device and Network Port(s). Do not add
-  the B-SS template objects back (Binary Input, Multi-State Input/Output) - the
+  other objects (Binary Input, Multi-State Input/Output) - the
   Wire Tests check the Object_List sizes.
 - **Answer BACnet from the cache, never from the bus.** Callbacks read
   `GatewayedSlave`; `ServiceForeignBus()` (polls, write-through) is the only
@@ -139,6 +138,18 @@ the record for every existing one). If you changed objects or properties,
 regenerate `docs/PICS.md` (`python tools/gen-objects-properties.py
 BACnetProfileExample-B-GW-CPP` from the series root) and confirm no row comes
 out flagged with ⚠.
+
+## Where the code came from
+
+Copy-source bookkeeping, kept here rather than in the customer-facing files
+(`main.cpp`, README, TUTORIAL, PICS): `main.cpp` started from the series template
+B-SS-CPP; DeviceCommunicationControl and its password check are B-ASC-CPP's (now
+one `PasswordAccepted()`, as in B-ASC-CPP and B-BBMD-CPP).
+Object names, the gateway instance 389019 and the virtual devices' 389119-389121
+come from the series' colour table (`docs/colour-table.md` in the example-series
+repository). `tests/discovery_test.py` is the series' discovery test from
+B-SS-CPP. The I-Am-Router-To-Network unicast gap is the same one B-RTR-CPP
+reports.
 
 ## Releasing
 

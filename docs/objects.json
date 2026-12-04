@@ -174,7 +174,7 @@
         "Device_Address_Binding",
         "Database_Revision"
       ],
-      "note": "--mode vn only: one VIRTUAL device per slave on virtual network 100 - 389119 \"Chipkin Example B-GW (Boiler)\", 389120 \"... (Air Handler)\", 389121 \"... (Chiller)\" (one entry stands for the three). Added with BACnetStack_AddDeviceToVirtualNetwork; instances fixed (not moved by --deviceID). Its Object_List is itself, the three mapped objects below and its own stack-created Network Port (5). Reached through the gateway with DNET 100, DADR = the 3-octet instance. While its slave is offline it does not answer Who-Is/Who-Has (Annex H.2.2.1); its reads are still answered (a stack gap - README Known gaps). The stack and accepted rows are as for the gateway; its Database_Revision reads 5 (its Object_List size) and stays 5"
+      "note": "--mode vn only: one VIRTUAL device per slave on virtual network 100 - 389119 \"Chipkin Example B-GW (Boiler)\", 389120 \"... (Air Handler)\", 389121 \"... (Chiller)\" (one entry stands for the three). Added with BACnetStack_AddDeviceToVirtualNetwork; instances fixed (not moved by --deviceID). Its Object_List is itself, the three mapped objects below and its own stack-created Network Port (5). Reached through the gateway with DNET 100, DADR = the 3-octet instance. While its slave is offline it does not answer Who-Is/Who-Has (Annex H.2.2.1); its reads are still answered (a stack gap - TODO.md). The stack and accepted rows are as for the gateway; its Database_Revision reads 5 (its Object_List size) and stays 5"
     },
     {
       "type": "Analog Input",
