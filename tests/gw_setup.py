@@ -55,8 +55,9 @@ def parser(description):
     return arguments
 
 
-def start_gateway(args, label="gateway"):
-    return wiretest.start(args.exe, ["--port", args.port, "--mode", args.mode], f"{label}-{args.mode}",
+def start_gateway(args, label="gateway", options=()):
+    """Start the gateway in args.mode on args.port, with `options` added to its command line."""
+    return wiretest.start(args.exe, ["--port", args.port, "--mode", args.mode, *options], f"{label}-{args.mode}",
                           {"BGW_SIMULATION_CONTROL_PORT": args.port + 1})
 
 

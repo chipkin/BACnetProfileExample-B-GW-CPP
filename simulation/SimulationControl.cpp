@@ -126,7 +126,7 @@ bool Start() {
 #else
     fcntl(g_controlSocket, F_SETFL, fcntl(g_controlSocket, F_GETFL, 0) | O_NONBLOCK);
 #endif
-    printf("SIMULATION: test control channel listening on 127.0.0.1:%ld (%s).\n", port, CONTROL_PORT_VARIABLE);
+    printf("Simulation: test control channel listening on 127.0.0.1:%ld (%s).\n", port, CONTROL_PORT_VARIABLE);
     return true;
 }
 

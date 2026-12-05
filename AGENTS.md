@@ -78,7 +78,7 @@ and must be able to build it with the two commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBGW [--mode eo|vn] [--port 47808] [--deviceID 389019] [--deviceName "<name>"]   # Linux/macOS
+./build/BACnetExampleBGW [--mode eo|vn] [--port 47808] [--deviceID 389019] [--deviceName "<name>"] [--dcc-password <text>]   # Linux/macOS
 .\build\Release\BACnetExampleBGW.exe [--mode eo|vn] [--port 47808]        # Windows
 ```
 
@@ -143,13 +143,12 @@ out flagged with ⚠.
 
 Copy-source bookkeeping, kept here rather than in the customer-facing files
 (`main.cpp`, README, TUTORIAL, PICS): `main.cpp` started from the series template
-B-SS-CPP; DeviceCommunicationControl and its password check are B-ASC-CPP's (now
-one `PasswordAccepted()`, as in B-ASC-CPP and B-BBMD-CPP).
+B-SS-CPP; DeviceCommunicationControl is B-ASC-CPP's (its password from `--dcc-password`,
+checked with common/'s `PasswordMatches()`, as in B-AAC-CPP).
 Object names, the gateway instance 389019 and the virtual devices' 389119-389121
 come from the series' colour table (`docs/colour-table.md` in the example-series
 repository). `tests/discovery_test.py` is the series' discovery test from
-B-SS-CPP. The I-Am-Router-To-Network unicast gap is the same one B-RTR-CPP
-reports.
+B-SS-CPP.
 
 ## Releasing
 

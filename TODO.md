@@ -1,13 +1,13 @@
 # TODO / known gaps
 
-Both gaps below are outside this example - in the CAS BACnet Stack, or in the
-series' shared `common/` helper - and each is reported on every Wire Test run as
-a `[KNOWN GAP]` line (`tests/`), so the day one is fixed the test says so
-(`[GAP CLOSED]`): then turn it into a counted check and delete its entry here.
-Where a line has a `ref:` tag, quote it when you contact Chipkin support.
+The gap below is outside this example - in the CAS BACnet Stack - and is
+reported on every Wire Test run as a `[KNOWN GAP]` line (`tests/`), so the day
+it is fixed the test says so (`[GAP CLOSED]`): then turn it into a counted
+check and delete its entry here. Where a line has a `ref:` tag, quote it when
+you contact Chipkin support.
 
 Verified 2026-11-01 at v2.1.1 against stack `6.x` @ `1e7dffe2b` (reports
-6.0.23): the Wire Tests still report both gaps below.
+6.0.23): the Wire Tests still report the gap below.
 
 ## `--mode vn`: an offline virtual device cannot be made silent (Annex H.2.2.1) - blocked
 
@@ -36,17 +36,6 @@ I-Have requests on behalf of that device."
   offline: virtual device 389121 stays silent to a ReadProperty (Annex H.2.2.1)`.
 
 Needs a stack export, tracked by the stack team. (ref: stack #3932)
-
-## I-Am-Router-To-Network answering Who-Is-Router-To-Network is unicast (cl. 6.4.2)
-
-Cl. 6.4.2: I-Am-Router-To-Network "shall always be transmitted with a broadcast
-MAC address". The stack's virtual router answers Who-Is-Router-To-Network with
-a frame it marks as a broadcast but addresses to the requester, and the shared
-`common/` helper sends such a frame to that one address, as a unicast. The
-content (network 100) is right. `tests/router_test.py --mode vn` reports it; the
-start-up and `r`-key announcements, which `main.cpp` sends itself with an
-explicit broadcast address, are broadcast correctly. Fix: change `common/`, then
-copy it into every example.
 
 ## Open limits of the example
 

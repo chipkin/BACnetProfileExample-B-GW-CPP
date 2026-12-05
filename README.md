@@ -39,7 +39,7 @@ gateway Annex L.7.2 allows:
 
 > **Versions:** this document describes **example v2.1.1**, built and
 > verified against **CAS BACnet Stack 6.0.23** (`6.x` @ `1e7dffe2b`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.6.1**
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.7.0**
 > and `wiretest/` at **v0.6.0**. Running the example prints the first three -
 > if what it prints disagrees with this line, trust the program and check
 > `CHANGELOG.md`.
@@ -159,25 +159,21 @@ on bacnetstack.com.
 | [DM-DCC-B](https://bacnetstack.com/documentation/bibbs/dm-dcc-b/) | Device Management - Device Communication Control - B | ✅ (gateway) | ✅ (gateway) |
 | [GW-EO-B](https://bacnetstack.com/documentation/bibbs/gw-eo-b/) | Gateway - Embedded Objects - B | ✅ | - |
 | [GW-VN-B](https://bacnetstack.com/documentation/bibbs/gw-vn-b/) | Gateway - Virtual Network - B | - | ✅ (one gap, see below) |
-| [NM-RC-B](https://bacnetstack.com/documentation/bibbs/nm-rc-b/) | Network Management - Router Configuration - B | - | ✅ Who-Is-Router-To-Network answered, verified on the wire (one gap, see below) |
+| [NM-RC-B](https://bacnetstack.com/documentation/bibbs/nm-rc-b/) | Network Management - Router Configuration - B | - | ✅ Who-Is-Router-To-Network answered (broadcast), verified on the wire |
 
 ✅ here means **proved by a Wire Test** ([tests/](tests/README.md)), not read
 from source. DeviceCommunicationControl is answered by the gateway only; the
 virtual devices do not claim it.
 
-Two gaps are outside this example, and each is reported as `[KNOWN GAP]` on
+One gap is outside this example, and it is reported as `[KNOWN GAP]` on
 every Wire Test run; [TODO.md](TODO.md) has the details:
 
-1. **`--mode vn`: an offline virtual device is not silent (Annex H.2.2.1).**
-   The clause asks the gateway to "remain silent" to requests directed to an
-   offline foreign device. The stack has no customer export to silence a
-   virtual device, so the example stops its I-Am / I-Have (that part of
-   H.2.2.1 works) and keeps answering reads from the cache with Reliability =
-   `communication-failure` and the FAULT flag set - honest, but not silence.
-2. **I-Am-Router-To-Network is sent unicast.** Cl. 6.4.2 says it shall
-   "always be transmitted with a broadcast MAC address"; the answer to
-   Who-Is-Router-To-Network goes back to the requester only. The content -
-   network 100 - is correct.
+- **`--mode vn`: an offline virtual device is not silent (Annex H.2.2.1).**
+  The clause asks the gateway to "remain silent" to requests directed to an
+  offline foreign device. The stack has no customer export to silence a
+  virtual device, so the example stops its I-Am / I-Have (that part of
+  H.2.2.1 works) and keeps answering reads from the cache with Reliability =
+  `communication-failure` and the FAULT flag set - honest, but not silence.
 
 This example does not implement DM-LM-B, physical inter-datalink routing (that
 is B-RTR), alarming, scheduling or trending. Annex H.2.3.2 says a gateway
@@ -195,8 +191,8 @@ not shown here; the fault is visible in Reliability and Status_Flags.
 | Who-Has / I-Have | Same as Who-Is. |
 | Who-Is-Router-To-Network | `--mode vn`: answered with I-Am-Router-To-Network(100) by the stack's virtual router. |
 
-The DeviceCommunicationControl password is the `DCC_PASSWORD` constant in
-`main.cpp` (empty: any request is accepted), not a command-line option.
+The DeviceCommunicationControl password is empty (any request is accepted)
+unless the example is started with `--dcc-password <text>`.
 
 More: [DeviceCommunicationControl](https://bacnetstack.com/documentation/using-the-stack/device-communication-control/)
 and the [routing API](https://bacnetstack.com/documentation/api-reference/routing/)
@@ -318,7 +314,7 @@ Expected output (`--mode eo`):
 ```
 BACnet B-GW (Gateway) Example - C++ v2.1.1
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.6.1
+Common helper (common/) version: 3.7.0
 Mode: eo - GW-EO-B, the slaves' data as objects in the gateway
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
@@ -348,12 +344,10 @@ firewall.
 | `--port <n>` | `47808` | UDP port for Network Port 1 (Vermilion). |
 | `--deviceID <n>` | `389019` | The GATEWAY's instance. **Does not move the virtual devices** (`389119`-`389121`). |
 | `--deviceName <text>` | `Chipkin Example B-GW` | The GATEWAY Device's `Object_Name`: 1..255 bytes, no control characters. It must be unique across the BACnet internetwork, so give every unit its own - BACnet requires it to be configurable, like the instance. In `--mode vn` the virtual devices' names are built from it (`<name> (Boiler)` and so on). An invalid value prints a warning and keeps the default. |
+| `--dcc-password <text>` | `""` (none) | The DeviceCommunicationControl password. Empty: any request is accepted. It crosses the wire in plaintext: a guard against accidents, not a security boundary. |
 | `--xml` | off | Print every received and sent BACnet message as an indented XML block instead of a one-line summary - very verbose, for protocol debugging. |
 | `--help`, `-h` | - | Show usage and exit. |
 | `--version` | - | Print the example, stack, and `common/` helper versions, then exit. |
-
-The DeviceCommunicationControl password is the `DCC_PASSWORD` constant in
-`main.cpp` (empty: any request is accepted), not a command-line option.
 
 **Test-only environment variable.** When `BGW_SIMULATION_CONTROL_PORT` names a
 port, the gateway also **opens that UDP port on 127.0.0.1**: the Wire Tests use
@@ -416,12 +410,13 @@ failing when its feature is removed.
 | `discovery_test.py` | Discovery the way a client does it: Who-Is gets the gateway's I-Am, and every property of every object of the gateway's own Device (eo: 11 objects; vn: 3 - the slaves' virtual devices are walked by `mapping_test.py`) reads as a value. |
 | `mapping_test.py` | **What a B-GW is for.** The gateway has exactly the mapped objects (Object_List sizes); Analog Input follows its input register; WriteProperty to Analog Output reaches the holding register at the winning priority; relinquishing every slot falls back to Relinquish_Default; a value the register cannot hold is refused; Binary Output reaches the coil; all 16 Priority_Array entries. |
 | `failure_mode_test.py` | **When it fails.** Kill a slave: eo - Reliability `communication-failure` + FAULT on its three objects (only its), values still read, writes still accepted and delivered after revive; vn - no I-Am for its virtual device. Revive: everything recovers. |
-| `router_test.py` | vn: Who-Is-Router-To-Network gets I-Am-Router-To-Network(100); a ReadProperty routed to DNET 100 reaches a virtual device and comes back with SNET 100. eo (the control): no router answer at all, while the gateway still answers a ReadProperty. |
+| `router_test.py` | vn: Who-Is-Router-To-Network gets I-Am-Router-To-Network(100), broadcast; a ReadProperty routed to DNET 100 reaches a virtual device and comes back with SNET 100. eo (the control): no router answer at all, while the gateway still answers a ReadProperty. |
+| `dcc_test.py` | DeviceCommunicationControl with `--dcc-password`: a wrong or missing password gets SECURITY / PASSWORD_FAILURE, the deprecated DISABLE is refused, DISABLE_INITIATION and ENABLE with the right password are accepted and the gateway keeps answering; started without a password, none is required. |
 
 Last local run (2026-11-01, v2.1.1, stack `6.x` @ `1e7dffe2b`, `common/` 3.6.1,
 `wiretest/` 0.6.0): Windows, MSVC build - eo 17/17, 24/24, 15/15, 2/2; vn
 9/9, 27/27, 19/19, 9/9 (router vn is 9/9 on Windows: its broadcast control needs
-POSIX capture). `ALL WIRE TESTS PASSED`, with the two known gaps
+POSIX capture). `ALL WIRE TESTS PASSED`, with the known gaps
 ([TODO.md](TODO.md)) reported.
 
 ## The BACnet profile example series

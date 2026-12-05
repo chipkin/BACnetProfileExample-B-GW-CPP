@@ -77,7 +77,8 @@
 // Command line: --mode eo|vn, --port <n>, --deviceID <n> (the gateway's
 // instance; in --mode vn the virtual devices are fixed at 389119..389121),
 // --deviceName <text> (the gateway's Object_Name; the virtual devices' names
-// are built from it), --xml.
+// are built from it), --dcc-password <text> (the DeviceCommunicationControl
+// password; default none), --xml. --help lists them all.
 // =============================================================================
 
 #include "CASExampleHelper.h"
@@ -173,10 +174,14 @@ static const char* VENDOR_NAME = "Chipkin Automation Systems";
 static const char* MODEL_NAME = "CAS BACnet Stack Example - B-GW";
 static const char* VIRTUAL_MODEL_NAME = "CAS BACnet Stack Example - B-GW (virtual device)";
 
-// DeviceCommunicationControl password ("" = accept any request). Change this
-// to your device's secret before shipping. PasswordAccepted() (section 6)
-// checks it.
-static const char* DCC_PASSWORD = "";
+// DeviceCommunicationControl password. A management station may include a password
+// with a DeviceCommunicationControl request; the device accepts the command only if
+// it matches. Empty = accept any request (no password required). The default is
+// empty; `--dcc-password <string>` sets it at start-up (main() below). It crosses
+// the wire in PLAINTEXT - a guard against accidents, not a security boundary. In
+// your product, set it from your own configuration.
+static const char* DEFAULT_DCC_PASSWORD = "";  // "" = no password required
+static const char* g_dccPassword = DEFAULT_DCC_PASSWORD;
 
 // Firmware_Revision names the stack's version (filled in main()); the
 // Application_Software_Version is APP_VERSION.
@@ -887,29 +892,6 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 // the SetProperty* callbacks, which fall back to write-access-denied.
 // -----------------------------------------------------------------------------
 
-// The DeviceCommunicationControl password check. A device with no configured
-// password (DCC_PASSWORD == "") accepts any request. The stack hands over the
-// password with its length; compare the length first, then the bytes - never
-// strcmp a BACnet CharacterString, which may legitimately contain a NUL. The
-// byte loop does not stop at the first wrong byte, but do not read it as a
-// security measure: the password crosses the wire in PLAINTEXT, so it is a
-// guard against accidents, not a security boundary. If you need real
-// protection, use BACnet/SC.
-static bool PasswordAccepted(const char* password, uint32_t passwordLength) {
-    const uint32_t requiredLength = (uint32_t)strlen(DCC_PASSWORD);
-    if (requiredLength == 0) {
-        return true; // no password required
-    }
-    if (password == NULL || passwordLength != requiredLength) {
-        return false;
-    }
-    unsigned diff = 0;
-    for (uint32_t i = 0; i < requiredLength; ++i) {
-        diff |= (unsigned)((unsigned char)password[i] ^ (unsigned char)DCC_PASSWORD[i]);
-    }
-    return diff == 0;
-}
-
 bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t enableDisable,
                                 const char* password, const uint8_t passwordLength,
                                 const bool useTimeDuration, const uint16_t timeDuration,
@@ -920,8 +902,9 @@ bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t ena
         return false;
     }
     // On a mismatch, password-failure: the stack pairs that code with Error Class
-    // SECURITY (clause 16.1.1.3.1).
-    if (!PasswordAccepted(password, passwordLength)) {
+    // SECURITY (clause 16.1.1.3.1). The password crosses the wire in plaintext:
+    // a guard against accidents, not a security boundary.
+    if (!CASExampleHelper::PasswordMatches(password, passwordLength, g_dccPassword)) {
         printf("DeviceCommunicationControl: REJECTED (password failure)\n");
         *errorCode = ERROR_CODE_PASSWORD_FAILURE;
         return false;
@@ -1070,11 +1053,17 @@ static bool ParseModeArg(int argc, char** argv) {
     return true;
 }
 
+// This example's own command-line option, listed by --help after the shared ones
+// (CASExampleHelper::SetExampleOptionsHelp).
+static void PrintExampleOptions() {
+    printf("  --mode eo|vn      eo (default): GW-EO-B, the slaves' data as objects in the\n");
+    printf("                    gateway. vn: GW-VN-B, each slave a virtual device on\n");
+    printf("                    virtual network %u.\n", (unsigned)VIRTUAL_NETWORK_NUMBER);
+}
+
+// This example's own interactive keys, listed after the shared ones (--help and `h`).
 static void PrintExampleCommands() {
     printf("This example also has:\n");
-    printf("  --mode eo|vn  eo (default): GW-EO-B, the slaves' data as objects in the gateway.\n");
-    printf("                vn: GW-VN-B, each slave a virtual device on virtual network %u.\n",
-           (unsigned)VIRTUAL_NETWORK_NUMBER);
     printf("  up / down     nudge the SIMULATED Boiler's sensor by 1.1 C (Analog Input 1 follows)\n");
     printf("  k             kill / revive the SIMULATED Boiler (slave 1) - its objects go to fault\n");
     printf("  r             re-send I-Am-Router-To-Network (vn) or the gateway's I-Am (eo)\n");
@@ -1088,7 +1077,7 @@ static void NudgeSimulatedBoiler(double degrees) {
     registerValue = (uint16_t)((int16_t)registerValue + (int16_t)(degrees * 10.0));
     SimulatedForeignBus::SetPoint(boiler, ForeignBus::Table::InputRegister,
                                   SimulatedForeignBus::INPUT_REGISTER_MEASURED_TEMPERATURE, registerValue);
-    printf("SIMULATION: Boiler sensor = %.1f C (the gateway reads it on its next poll)\n",
+    printf("Simulation: Boiler sensor = %.1f C (the gateway reads it on its next poll)\n",
            (int16_t)registerValue / 10.0);
 }
 
@@ -1111,11 +1100,11 @@ int main(int argc, char** argv) {
         g_firmwareRevision = versionText;
     }
 
-    // The help lists only the options this example reads: no --dcc-password (the
-    // DeviceCommunicationControl password is DCC_PASSWORD in this file, not a
-    // command-line option), and --deviceName (read below).
+    // --help lists every option this example reads: the shared ones, then --mode
+    // (PrintExampleOptions(), section 8), then this example's interactive keys.
+    CASExampleHelper::SetExampleOptionsHelp(PrintExampleOptions);
     if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION,
-                                                   false,   // no --dcc-password
+                                                   true,    // --dcc-password
                                                    true)) { // --deviceName
         for (int argumentIndex = 1; argumentIndex < argc; ++argumentIndex) {
             if (strcmp(argv[argumentIndex], "--version") != 0) {
@@ -1131,6 +1120,7 @@ int main(int argc, char** argv) {
     const uint16_t port = CASExampleHelper::ParsePortArg(argc, argv, 47808);
     g_deviceInstance = CASExampleHelper::ParseDeviceIdArg(argc, argv, g_deviceInstance);
     g_deviceName = CASExampleHelper::ParseDeviceNameArg(argc, argv, DEVICE_NAME);
+    g_dccPassword = CASExampleHelper::ParseDccPasswordArg(argc, argv, DEFAULT_DCC_PASSWORD);
     CASExampleHelper::ParseXmlLogArg(argc, argv); // --xml: dump every RX/TX frame as XML instead of one line (off by default)
     if (g_mode == GatewayMode::VirtualNetwork && FindVirtualDevice(g_deviceInstance) != NULL) {
         printf("Error: --deviceID %u is one of the virtual devices' instances (%u-%u); pick another.\n",
@@ -1139,6 +1129,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     CASExampleHelper::PrintVersion(APP_NAME, APP_VERSION);
+    if (g_dccPassword[0] != '\0') {
+        // Say THAT a password is set, never what it is.
+        printf("FYI: DeviceCommunicationControl requires a password (--dcc-password).\n");
+    }
     printf("Mode: %s\n", g_mode == GatewayMode::EmbeddedObjects
                              ? "eo - GW-EO-B, the slaves' data as objects in the gateway"
                              : "vn - GW-VN-B, each slave a virtual device on a virtual network");
@@ -1274,7 +1268,7 @@ int main(int argc, char** argv) {
                 const uint8_t boiler = SimulatedForeignBus::FIRST_UNIT_ID;
                 const bool online = !SimulatedForeignBus::IsSlaveOnline(boiler);
                 SimulatedForeignBus::SetSlaveOnline(boiler, online);
-                printf("SIMULATION: the Boiler (slave %u) is now %s.\n", boiler,
+                printf("Simulation: the Boiler (slave %u) is now %s.\n", boiler,
                        online ? "back ONLINE" : "OFFLINE - watch its objects go to fault");
                 break;
             }

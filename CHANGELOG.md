@@ -7,13 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`--dcc-password <text>`** sets the DeviceCommunicationControl password
+  (default "": no password required); the console says when one is set, never
+  what it is. `tests/dcc_test.py` covers it on the wire in both modes (wrong or
+  missing password refused with PASSWORD_FAILURE, deprecated DISABLE refused,
+  DISABLE_INITIATION and ENABLE accepted with the right password).
+
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- **The DeviceCommunicationControl password is no longer a constant in
+  `main.cpp`**: it comes from `--dcc-password` and is checked with `common/`'s
+  `PasswordMatches()`; the local `PasswordAccepted()` is gone.
+- **`--help` lists every option the example reads**, `--mode` and
+  `--dcc-password` included (`SetExampleOptionsHelp`).
+- The simulation's console lines start `Simulation:` (was `SIMULATION:`), as
+  in the rest of the series.
+- **The I-Am-Router-To-Network that answers Who-Is-Router-To-Network is
+  broadcast** (cl. 6.4.2), fixed in the stack before 6.1.2: the known gap is
+  gone from README, PICS and `TODO.md`, and `tests/router_test.py` now checks
+  it (on Windows, from the gateway's own TX line).
+- `tests/discovery_test.py` describes the three Network Port checks instead of
+  citing tracker numbers.
 - **README in the series order:** "What is the B-GW (Gateway) profile?", the
   devices, the scenario (the simulated foreign bus and its register map), what
   the example supports, and the rest; "Verify" comes before "Wire Tests". The
-  two known gaps are summarised under "What this example supports" and
+  known gaps are summarised under "What this example supports" and
   described in `TODO.md`, like every other example, instead of in a README
   section of their own (#9). The README says that the test-only
   `BGW_SIMULATION_CONTROL_PORT` variable opens a UDP port on 127.0.0.1.
@@ -33,8 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the DeviceCommunicationControl comment says what 6.1.2 sends for an unset
   `errorCode` (SECURITY / password-failure). Nothing points to
   `docs/colour-table.md`, a file this repository does not have (#9).
-- **DeviceCommunicationControl checks its password with one
-  `PasswordAccepted()`**, the same function the other examples use.
 - **Plain words, no internal material:** "Profile Function", "Failure Mode",
   "BACnet Surface", "Peers" and "Simulation" as a term are replaced with plain
   words in the code, README, TUTORIAL, PICS, `docs/objects.json`, AGENTS and

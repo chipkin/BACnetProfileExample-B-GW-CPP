@@ -97,7 +97,5 @@ DeviceCommunicationControl DISABLE.
 
 The example's own Wire Tests cover these on the wire (`tests/mapping_test.py`,
 `tests/router_test.py`, `tests/failure_mode_test.py`, each with `--mode vn`).
-Two known gaps are listed in the top-level README: an offline virtual device
-still answers reads (the stack has no way to silence it), and the
-I-Am-Router-To-Network reply to a directed Who-Is-Router-To-Network reaches
-only the requester.
+One known gap is listed in the top-level README: an offline virtual device
+still answers reads (the stack has no way to silence it).

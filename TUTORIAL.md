@@ -236,7 +236,7 @@ object's `note`.
 | `--mode vn`: Who-Is sent to the gateway's socket gets only the gateway's I-Am | **Expected.** A local Who-Is is scoped to the local network; send it to DNET 100 or 65535 to reach the virtual devices. |
 | `--mode vn`: a virtual device stopped answering Who-Is | Its slave is offline (Annex H.2.2.1). It answers again once the slave does. |
 | On start-up one red `Error:` line about a UUID not being set | **Expected.** The stack starts a BACnet/SC datalink this BACnet/IP-only example never configures. |
-| `SIMULATION: test control channel listening ...` | `BGW_SIMULATION_CONTROL_PORT` is set in your environment - that is the Wire Tests' back door, and it opens a UDP port on 127.0.0.1. Unset it. |
+| `Simulation: test control channel listening ...` | `BGW_SIMULATION_CONTROL_PORT` is set in your environment - that is the Wire Tests' back door, and it opens a UDP port on 127.0.0.1. Unset it. |
 | CMake error: *"CAS BACnet Stack adapter not found under: ..."* | Submodules not initialized. Run `git submodule update --init --recursive` (or pass `-D CAS_STACK_DIR=...`). |
 | Windows: *"No CMAKE_CXX_COMPILER could be found"* | Install Visual Studio with the "Desktop development with C++" workload, then re-run from a fresh terminal. |
 | First build seems stuck for minutes | Normal - it's compiling ~600 stack files. Only the first build is slow. |

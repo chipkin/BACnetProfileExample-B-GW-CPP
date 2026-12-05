@@ -63,7 +63,7 @@ not a second claim.
 | DM-DCC-B | Device Management - Device Communication Control - B | yes (gateway) | yes (gateway) |
 | GW-EO-B | Gateway - Embedded Objects - B (Annex K.7.2) | **yes** | - |
 | GW-VN-B | Gateway - Virtual Network - B (Annex K.7.1) | - | **yes** - see the gap below |
-| NM-RC-B | Network Management - Router Configuration - B | - | yes (stack's virtual router) - see the gap below |
+| NM-RC-B | Network Management - Router Configuration - B | - | yes (stack's virtual router) |
 
 Annex K.7.1: a GW-VN-B device "appears to the BACnet network as a router as
 described in Annex H" and "shall, at a minimum, support NM-RC-B and DS-RP-B".
@@ -71,15 +71,11 @@ In `--mode vn` the stack's virtual router answers Who-Is-Router-To-Network with
 I-Am-Router-To-Network(100), and routes requests addressed to DNET 100 to the
 virtual devices - **verified on the wire** by `tests/router_test.py`.
 
-**Known gaps (outside this example; TODO.md):**
-
-1. `--mode vn`, Annex H.2.2.1: requests to an OFFLINE foreign device's virtual
-   device should get no answer at all. The stack has no customer export to
-   silence a virtual device, so they are answered from the cache with
-   Reliability = `communication-failure`. (The other half of H.2.2.1 - no I-Am
-   or I-Have on its behalf - is met.)
-2. The I-Am-Router-To-Network answering Who-Is-Router-To-Network is sent to
-   the requester, not with a broadcast MAC address (cl. 6.4.2).
+**Known gap (outside this example; TODO.md):** `--mode vn`, Annex H.2.2.1:
+requests to an OFFLINE foreign device's virtual device should get no answer at
+all. The stack has no customer export to silence a virtual device, so they are
+answered from the cache with Reliability = `communication-failure`. (The other
+half of H.2.2.1 - no I-Am or I-Have on its behalf - is met.)
 
 No other BIBBs are supported - in particular not DS-RPM-B, DS-COV-B, any
 alarm and event (AE-*) BIBB, scheduling, trending, DM-LM-B, or physical

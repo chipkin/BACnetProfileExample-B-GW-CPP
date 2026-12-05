@@ -16,7 +16,7 @@ Build the gateway (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBGW
 ```
 
-It runs the four scripts below once with `--mode eo` and once with
+It runs the five scripts below once with `--mode eo` and once with
 `--mode vn` and ends with `ALL WIRE TESTS PASSED` (exit 0) or the runs that
 failed. Each script also runs on its own with `--exe`, `--port` (default
 47890) and `--mode eo|vn`.
@@ -25,8 +25,9 @@ failed. Each script also runs on its own with `--exe`, `--port` (default
 *broadcasts*, with a second socket on its own UDP port. POSIX `SO_REUSEADDR`
 allows that; on Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose,
 which refuses it, so there `router_test.py --mode vn` runs without that
-control (9 checks, not 10) and the KNOWN GAP is always reported. Every other
-check runs on Windows.
+control (10 checks, not 11) and checks that the answer to
+Who-Is-Router-To-Network is broadcast from the gateway's own TX line instead.
+Every other check runs on Windows.
 
 A `[KNOWN GAP]` line is a requirement the gateway does not meet yet because of
 a defect outside this example (the stack). It is reported on every run but
@@ -116,14 +117,26 @@ Slave 3 (Chiller) is pulled offline, slave 1 stays up.
 - **vn:** Who-Is-Router-To-Network (no DNET) is answered with
   I-Am-Router-To-Network listing 100; with DNET 100 the same; with DNET 99 no
   I-Am-Router-To-Network(99); the `r` key broadcasts I-Am-Router-To-Network(100)
-  and the broadcast listener sees it (the control for the next line); KNOWN
-  GAP: the answer to Who-Is-Router-To-Network is unicast, not broadcast
-  (cl. 6.4.2). A ReadProperty to DNET 100 / DADR 389119 is answered from SNET
+  and the broadcast listener sees it (the control for the listener); the
+  answer to Who-Is-Router-To-Network is broadcast (cl. 6.4.2; on Windows,
+  where the listener cannot bind, from the gateway's own TX line). A ReadProperty to DNET 100 / DADR 389119 is answered from SNET
   100 with that SADR, naming the Boiler. The stack-created Network Ports are
   named: the gateway's Network Port 2 "Vermilion 2", the virtual device's
   Network Port 1 "Vermilion".
 - **eo (the control):** the same query gets no I-Am-Router-To-Network at all,
   while a ReadProperty to the same gateway in the same run is answered.
+
+## `dcc_test.py` - DM-DCC-B, with `--dcc-password`
+
+The gateway started with `--dcc-password olive`: its console says a password is
+required, and not what it is. DISABLE_INITIATION with a wrong password and with
+none gets SECURITY / PASSWORD_FAILURE (cl. 16.1.1.3.1); the deprecated DISABLE
+with the right password gets SERVICES / SERVICE_REQUEST_DENIED (Protocol_Revision
+30); the gateway still answers. DISABLE_INITIATION with the right password is
+acknowledged and a ReadProperty and a Who-Is are still answered (cl. 16.1.2);
+ENABLE with the right password is acknowledged. Started without
+`--dcc-password`, an ENABLE with no password is accepted. The same in both
+modes: DeviceCommunicationControl is the gateway Device's.
 
 ## Each check fails without its feature
 

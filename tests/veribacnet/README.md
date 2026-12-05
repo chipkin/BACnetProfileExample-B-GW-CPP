@@ -62,8 +62,8 @@ identity string), change these files to match, the same way you would update
    The first line is for `b-gw-cpp-eo`, the second for `b-gw-cpp-vn`. Wait
    until it prints `FYI: Device 389019 ("Chipkin Example B-GW") ready.`
    Use port 47841, not the standard 47808, so the test does not collide with
-   other BACnet software on the machine. The example ships with no
-   DeviceCommunicationControl password, and the projects carry none. Leave it
+   other BACnet software on the machine. Started without `--dcc-password`, the
+   example requires no DeviceCommunicationControl password, and the projects carry none. Leave it
    running.
 3. In a second terminal, from the root of this repository:
 
