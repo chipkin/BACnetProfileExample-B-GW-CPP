@@ -61,6 +61,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the Wire Tests; private stack issue links, "at this Stack Pin" and history
   notes are gone, and `TODO.md` no longer lists internal test-run items. Where
   the code came from is in AGENTS.md. `docs/plan.md` (a stub) is removed.
+- `common/` 3.7.0 also keeps the device clock it hands the stack
+  (`SetClockOffsetSeconds`, `GetDeviceTime`), for the examples that execute
+  TimeSynchronization; this example does not, so nothing changes here.
+- `wiretest/` (the series' shared test harness) updated from 0.6.0 to 0.7.0. It
+  only adds helpers; the Wire Tests are unchanged.
+- CI: the checkout no longer leaves the access token in `.git/config`
+  (`persist-credentials: false`). The Wire Tests step's comment no longer uses
+  internal terms.
 
 ### Fixed
 
