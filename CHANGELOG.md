@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: the checkout no longer leaves the access token in `.git/config`
   (`persist-credentials: false`). The Wire Tests step's comment no longer uses
   internal terms.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
 
 ### Fixed
 
@@ -80,6 +82,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   octets and refuses a string that fills the whole buffer.
 - **AGENTS.md's Windows run line** read `.<backspace>uild\Release\...`; it is
   `.\build\Release\...` again.
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4). Both projects (`--mode eo` and `--mode vn`).
 
 ## [2.1.1] - 2026-11-02
 

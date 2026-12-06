@@ -93,7 +93,7 @@ apdu-timeout: 10000
 application-software-version: "2.1.1"
 description: "Chipkin CAS BACnet Stack example - B-GW (Gateway), GW-VN-B: three devices on a SIMULATED foreign bus, as virtual BACnet devices on virtual network 100."
 device-address-binding: ?
-firmware-revision: "6.0.23.0"
+firmware-revision: "6.1.2.0"
 max-apdu-length-accepted: 1476
 model-name: "CAS BACnet Stack Example - B-GW"
 number-of-apdu-retries: 3
@@ -123,6 +123,9 @@ ip-dns-server: "host-specific (not recorded)"
 bacnet-ip-mode: NORMAL
 ip-subnet-mask: "host-specific (not recorded)"
 bacnet-ip-udp-port: 47841
+bbmd-accept-fd-registrations: FALSE
+bbmd-broadcast-distribution-table: {}
+bbmd-foreign-device-table: {}
 changes-pending: FALSE
 command: IDLE
 fd-bbmd-address: "host-specific (not recorded)"

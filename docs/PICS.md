@@ -28,7 +28,7 @@ see [README.md](../README.md).
 | **Product Name** | CAS BACnet Stack Example - B-GW |
 | **Product Model Number** | CAS BACnet Stack Example - B-GW (virtual devices: `CAS BACnet Stack Example - B-GW (virtual device)`) |
 | **Application Software Version** | 2.1.1 (`APP_VERSION` in `main.cpp`) |
-| **Firmware Revision** | the linked CAS BACnet Stack version (6.0.23.0 as verified) |
+| **Firmware Revision** | 6.1.2.0 (the CAS BACnet Stack version) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 |
 

@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-10-26T10:36:47.771Z",
+  "capturedAt": "2026-12-06T06:01:34.874Z",
   "derivedBibbs": [
     "DM-DCC-B",
     "DM-DDB-B",
@@ -9,14 +9,16 @@
   ],
   "errors": [],
   "iam": {
+    "address": "127.0.0.1",
     "deviceInstance": 389019,
     "maxApdu": 1476,
+    "port": 47841,
     "segmentation": "both",
     "vendorId": 389
   },
   "identity": {
     "applicationSoftwareVersion": "2.1.1",
-    "firmwareRevision": "6.0.23.0",
+    "firmwareRevision": "6.1.2.0",
     "modelName": "CAS BACnet Stack Example - B-GW",
     "objectName": "Chipkin Example B-GW",
     "protocolRevision": 30,
@@ -264,7 +266,7 @@
           "status": "ok",
           "value": {
             "tag": "real",
-            "value": 7.3
+            "value": 7.2
           }
         },
         "reliability": {
@@ -1342,7 +1344,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "6.0.23.0"
+            "value": "6.1.2.0"
           }
         },
         "maxApduLengthAccepted": {
@@ -1702,6 +1704,27 @@
             "value": 47841
           }
         },
+        "bbmdAcceptFdRegistrations": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "bbmdBroadcastDistributionTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
+        "bbmdForeignDeviceTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
         "changesPending": {
           "status": "ok",
           "value": {
@@ -1906,6 +1929,9 @@
         "bacnetIpMode",
         "ipSubnetMask",
         "bacnetIpUdpPort",
+        "bbmdAcceptFdRegistrations",
+        "bbmdBroadcastDistributionTable",
+        "bbmdForeignDeviceTable",
         "changesPending",
         "command",
         "fdBbmdAddress",
