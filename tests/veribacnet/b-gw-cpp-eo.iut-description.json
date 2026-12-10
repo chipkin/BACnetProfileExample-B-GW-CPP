@@ -50,7 +50,7 @@
     "capturedAt": "2026-10-26T10:36:47.771Z",
     "readDeviceProperties": {
       "applicationSoftwareVersion": "2.1.1",
-      "firmwareRevision": "6.1.2.0",
+      "firmwareRevision": "6.3.0.0",
       "modelName": "CAS BACnet Stack Example - B-GW",
       "objectName": "Chipkin Example B-GW",
       "protocolRevision": 30,
@@ -70,7 +70,7 @@
   "identity": {
     "applicationSoftwareVersion": "2.1.1",
     "deviceInstance": 389019,
-    "firmwareRevision": "6.1.2.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-GW",
     "objectName": "Chipkin Example B-GW",
     "protocolRevision": 30,
