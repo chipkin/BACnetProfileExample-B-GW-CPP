@@ -107,7 +107,7 @@ using namespace CASBACnetStackExampleConstants;
 // 1. Configuration: the gateway's identity, its mode and the virtual network
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-GW (Gateway) Example - C++";
-static const char* APP_VERSION = "2.2.0\";
+static const char* APP_VERSION = "2.2.0";
 
 // Which kind of gateway this run is (Annex L.7.2 allows either).
 enum class GatewayMode {
