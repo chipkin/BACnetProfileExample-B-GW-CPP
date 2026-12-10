@@ -4,7 +4,7 @@
 #define SIMULATED_FOREIGN_BUS_H
 
 // =============================================================================
-// SIMULATION ONLY - not part of the gateway, and not part of the BACnet Surface.
+// SIMULATION ONLY - not part of the gateway, and not BACnet code.
 //
 // simulation/SimulatedForeignBus.cpp implements ForeignBus.h (the seam) with
 // three pretend field devices held in memory. The functions below reach

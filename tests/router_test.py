@@ -13,10 +13,10 @@ Annex H" and "shall, at a minimum, support NM-RC-B and DS-RP-B".
     gateway does not reach (99) gets no I-Am-Router-To-Network for 99;
   - a ReadProperty addressed through the gateway to DNET 100 / DADR = a virtual device
     reaches it: the ComplexACK comes back with SNET 100 and that device's SADR (cl. 6.5.4);
-  - the 'r' key broadcasts I-Am-Router-To-Network(100) (the control for the next check);
-  - KNOWN GAP: cl. 6.4.2 says I-Am-Router-To-Network is "always be transmitted with a
-    broadcast MAC address"; the stack answers unicast, to the requester (TODO.md - the
-    same stack defect B-RTR reports).
+  - the answer is broadcast: cl. 6.4.2 says I-Am-Router-To-Network is "always be
+    transmitted with a broadcast MAC address" (where the broadcast listener cannot bind,
+    on Windows, the gateway's own TX line for the answer is checked instead);
+  - the 'r' key broadcasts I-Am-Router-To-Network(100) (the control for the listener).
 
 --mode eo (the control): the gateway is NOT a router - the same Who-Is-Router-To-Network
 gets no I-Am-Router-To-Network at all.
@@ -51,6 +51,12 @@ def ask(client, args, dnet=None, broadcasts=None):
     return (broadcast or unicast), broadcast is not None
 
 
+def broadcast_router_answers(gateway):
+    """How many I-Am-Router-To-Network the gateway has logged sending to a broadcast address."""
+    return sum(1 for line in gateway.output().splitlines()
+               if line.startswith("TX ") and "(broadcast)" in line and "I-Am-Router-To-Network" in line)
+
+
 def main():
     args = setup.parser(__doc__).parse_args()
     gateway = setup.start_gateway(args)
@@ -67,6 +73,7 @@ def main():
         print(f"(no broadcast capture on this platform: {refused})")
         broadcasts = None
     try:
+        broadcast_answers_before = broadcast_router_answers(gateway)
         answer, was_broadcast = ask(client, args, broadcasts=broadcasts)
         if args.mode == "eo":
             wiretest.record("eo (control): Who-Is-Router-To-Network gets no I-Am-Router-To-Network - not a router",
@@ -82,9 +89,13 @@ def main():
         networks = answer.networks() if answer else []
         wiretest.record(f"... listing virtual network {setup.VIRTUAL_NETWORK}", setup.VIRTUAL_NETWORK in networks,
                         f"lists {networks}")
-        wiretest.known_gap("... sent with a broadcast MAC address (cl. 6.4.2)",
-                           answer is not None and was_broadcast,
-                           "the stack sends it unicast, to the requester's address (TODO.md)")
+        if broadcasts is not None:
+            wiretest.record("... sent with a broadcast MAC address (cl. 6.4.2)", answer is not None and was_broadcast,
+                            "seen by the broadcast listener" if was_broadcast else "not seen by the broadcast listener")
+        else:
+            sent = broadcast_router_answers(gateway) - broadcast_answers_before
+            wiretest.record("... sent with a broadcast MAC address (cl. 6.4.2; the gateway's TX line)",
+                            answer is not None and sent >= 1, f"{sent} broadcast I-Am-Router-To-Network TX line(s)")
 
         # Control for the check above: the listener does see the gateway's broadcasts. The 'r'
         # key re-sends the start-up I-Am-Router-To-Network(100) broadcast (cl. 6.6.2).
@@ -120,7 +131,7 @@ def main():
                         frame.describe() if frame else "no answer")
         wiretest.record("... naming the Boiler", read.value == "Chipkin Example B-GW (Boiler)", repr(read.value))
 
-        # The Network Ports the stack creates for the virtual network are named, not "undefined".
+        # The Network Ports the stack creates for the virtual network are named, not "Object <type>,<instance>".
         port_name = client.read_property(args.port, wiretest.OBJECT_TYPE_NETWORK_PORT, 2, wiretest.PROPERTY_OBJECT_NAME).value
         wiretest.record("the gateway's Network Port 2 (virtual network 100) is named \"Vermilion 2\"",
                         port_name == "Vermilion 2", repr(port_name))

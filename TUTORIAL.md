@@ -44,7 +44,7 @@ Two rules hold the design together:
 
 ## Putting your own driver behind the seam
 
-`simulation/` is **Simulation** - pretend field devices so the example has
+`simulation/` is a **simulation** - pretend field devices so the example has
 something to gateway. A real product replaces it:
 
 1. Write `MyModbusTcpBus.cpp` (or RTU, or your PLC's protocol...) that
@@ -87,7 +87,7 @@ Input. Read the whole recipe first - the silent steps are at the end.
    Reliability and Description are enabled for it by the same loop.
 6. **The callbacks** - `Present_Value` (Enumerated) and `Polarity` in
    `GetPropertyEnumerated`, a colour name in `MappedObjectName` (Binary Input
-   is "Emerald", per the series colour table), a register in
+   is "Emerald" in this series' colour names), a register in
    `MappedObjectDescription`.
 7. **DO NOT SKIP: `Reliability`.** The existing `Reliability` branch answers
    any mapped point, so it covers the new one *if* `FindMappedPoint` finds it.
@@ -102,7 +102,7 @@ Input. Read the whole recipe first - the silent steps are at the end.
 > reliably produce an error: the stack errors only for the few properties it
 > refuses to invent (`Present_Value`, `Relinquish_Default` on a commandable
 > object). For the rest it substitutes a default - `Object_Name` reads
-> **`"undefined"`**, `Units` reads **`no-units`**, `Reliability` reads
+> **`"Object <type>,<instance>"`**, `Units` reads **`no-units`**, `Reliability` reads
 > **`no-fault-detected`** - while the object's `Property_List` still
 > advertises the property. Nothing on the wire says you forgot anything. The
 > `uint32_t* errorCode` out-parameter does not save you either: setting it on
@@ -122,7 +122,7 @@ different things of the two kinds of gateway:
 |---|---|---|
 | What the clause asks | Show it in Reliability and the FAULT flag; reads still return values, "not errors". | Send no I-Am / I-Have for it, and "remain silent" to requests directed to it. |
 | What this example does | Reliability = `communication-failure` (the stack sets FAULT from it); reads answered from the cache. | Who-Is and Who-Has switched off for that virtual device (no I-Am / I-Have); reads still answered, from the cache, with Reliability `communication-failure`. |
-| Gap | - | **Silence is not possible today** - no customer export makes a virtual device ignore a confirmed request. See README "Known gaps". |
+| Gap | - | **Silence is not possible today** - no customer export makes a virtual device ignore a confirmed request. See [TODO.md](TODO.md). |
 
 In both modes the outputs' pending writes are marked unwritten when a slave
 goes offline, so the current winning value is written again as soon as it is
@@ -157,6 +157,17 @@ The application serves every REQUIRED property the stack does not generate:
 | Analog Output (commandable) | `Object_Name`, `Units`, `Relinquish_Default`, `Out_Of_Service`; Priority_Array slots | `Reliability`, `Description` |
 | Binary Output (commandable) | `Object_Name`, `Polarity`, `Relinquish_Default`, `Out_Of_Service`; Priority_Array slots | `Reliability`, `Description` |
 | Device (gateway, and each virtual device) | `Object_Name`, `Vendor_Name`, `Vendor_Identifier`, `Model_Name`, `Firmware_Revision`, `Application_Software_Version` | `Description` |
+| Network Port (the gateway's BACnet/IP port) | `Object_Name`, `Out_Of_Service`, `IP_Address` and `IP_Subnet_Mask` (Octet String, 4 octets), `BACnet_IP_UDP_Port` (Unsigned) | `BACnet_IP_Mode` (Enumerated), `IP_Default_Gateway`, `Reference_Port` |
+
+The Network Ports `BACnetStack_AddVirtualNetwork` and
+`BACnetStack_AddDeviceToVirtualNetwork` create in `--mode vn` are populated by
+the stack; the application serves only their `Object_Name`. The gateway's own
+BACnet/IP port is the object people most often get wrong: the stack cannot know
+the host's IP address, so the port reports only the addressing your callbacks
+serve. See
+[Network Port](https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/)
+and [virtual devices and gateways](https://bacnetstack.com/documentation/guides/virtual-devices/)
+on bacnetstack.com.
 
 ## Who serves what: the application or the stack?
 
@@ -191,7 +202,7 @@ Every object in both modes is in [docs/PICS.md](docs/PICS.md).
 2. Regenerate [docs/PICS.md](docs/PICS.md) after editing `docs/objects.json`
    (below). A ⚠ row is a required property nothing serves.
 3. Read every property of every object with a BACnet client and compare it to
-   the PICS. `"undefined"`, `no-units` and `0` are the shapes a missed
+   the PICS. An `"Object <type>,<instance>"` placeholder name, `no-units` and `0` are the shapes a missed
    callback takes. In `--mode vn`, read through the gateway (DNET 100).
 4. Pull a slave (`k`) and re-read: every object mapped to it must fault, and
    no other object may.
@@ -199,9 +210,8 @@ Every object in both modes is in [docs/PICS.md](docs/PICS.md).
 ### Keeping the PICS honest
 
 `docs/PICS.md` is partly generated. `docs/objects.json` describes each object
-and who serves which property; the series tool regenerates the object tables
-from it plus the stack's `docs/property-profile-reference.md` at the pinned
-commit:
+and who serves which property; a tool in the example-series repository
+regenerates the object tables from it and the stack's own property data:
 
 ```bash
 python tools/gen-objects-properties.py BACnetProfileExample-B-GW-CPP            # rewrite
@@ -226,7 +236,7 @@ object's `note`.
 | `--mode vn`: Who-Is sent to the gateway's socket gets only the gateway's I-Am | **Expected.** A local Who-Is is scoped to the local network; send it to DNET 100 or 65535 to reach the virtual devices. |
 | `--mode vn`: a virtual device stopped answering Who-Is | Its slave is offline (Annex H.2.2.1). It answers again once the slave does. |
 | On start-up one red `Error:` line about a UUID not being set | **Expected.** The stack starts a BACnet/SC datalink this BACnet/IP-only example never configures. |
-| `SIMULATION: test control channel listening ...` | `BGW_SIMULATION_CONTROL_PORT` is set in your environment - that is the Wire Tests' back door. Unset it. |
+| `Simulation: test control channel listening ...` | `BGW_SIMULATION_CONTROL_PORT` is set in your environment - that is the Wire Tests' back door, and it opens a UDP port on 127.0.0.1. Unset it. |
 | CMake error: *"CAS BACnet Stack adapter not found under: ..."* | Submodules not initialized. Run `git submodule update --init --recursive` (or pass `-D CAS_STACK_DIR=...`). |
 | Windows: *"No CMAKE_CXX_COMPILER could be found"* | Install Visual Studio with the "Desktop development with C++" workload, then re-run from a fresh terminal. |
 | First build seems stuck for minutes | Normal - it's compiling ~600 stack files. Only the first build is slow. |

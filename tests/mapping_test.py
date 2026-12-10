@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CC0-1.0
 # Public-domain example code (CC0) - see ../LICENSE.
-"""The Profile Function: foreign data in, BACnet commands out (GW-EO-B / GW-VN-B, DS-RP-B, DS-WP-B).
+"""What a B-GW is for: foreign data in, BACnet commands out (GW-EO-B / GW-VN-B, DS-RP-B, DS-WP-B).
 
 Against the running gateway, in the --mode given (eo or vn), on slave 2 (Air Handler):
 
@@ -47,19 +47,19 @@ def main():
                 return setup.finish(gateway)
         points = setup.Points(args, client, UNIT, virtual_addresses)
 
-        # The BACnet Surface is exactly the profile's set: Object_List[0] is the number of objects.
+        # The objects a client sees are exactly the mapped ones: Object_List[0] is the number of objects.
         # eo: Device + Network Port + 3 slaves x (AI, AO, BO) = 11. vn: the gateway is Device +
         # its two Network Ports (BACnet/IP, virtual network 100) = 3, and each virtual device is
         # Device + AI + AO + BO + its stack-created Network Port = 5.
         gateway_objects = client.read_property(args.port, wiretest.OBJECT_TYPE_DEVICE, setup.GATEWAY_DEVICE_INSTANCE,
                                                wiretest.PROPERTY_OBJECT_LIST, array_index=0).value
         expected = 11 if args.mode == "eo" else 3
-        wiretest.record(f"BACnet Surface: the gateway's Object_List has {expected} objects", gateway_objects == expected,
+        wiretest.record(f"Objects: the gateway's Object_List has {expected} objects", gateway_objects == expected,
                         f"Object_List[0] = {gateway_objects!r}")
         if args.mode == "vn":
             virtual_objects = client.read_property(args.port, wiretest.OBJECT_TYPE_DEVICE, setup.VIRTUAL_DEVICE_INSTANCES[UNIT],
                                                    wiretest.PROPERTY_OBJECT_LIST, array_index=0, **points.routing).value
-            wiretest.record("BACnet Surface: a virtual device's Object_List has 5 objects", virtual_objects == 5,
+            wiretest.record("Objects: a virtual device's Object_List has 5 objects", virtual_objects == 5,
                             f"Object_List[0] = {virtual_objects!r}")
         analog_input = wiretest.OBJECT_TYPE_ANALOG_INPUT
         analog_output = wiretest.OBJECT_TYPE_ANALOG_OUTPUT

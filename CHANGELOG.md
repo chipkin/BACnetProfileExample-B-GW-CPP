@@ -7,6 +7,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-09
+
+### Added
+
+- **`--dcc-password <text>`** sets the DeviceCommunicationControl password
+  (default "": no password required); the console says when one is set, never
+  what it is. `tests/dcc_test.py` covers it on the wire in both modes (wrong or
+  missing password refused with PASSWORD_FAILURE, deprecated DISABLE refused,
+  DISABLE_INITIATION and ENABLE accepted with the right password).
+
+### Changed
+
+- Updated to CAS BACnet Stack 6.x `343774c8` (6.3.0, 2026-12-09). The PICS
+  Firmware Revision is now 6.3.0.0, and the VeriBACnet project (device snapshot,
+  EPICS and IUT description) is re-captured from the 6.3.0 build.
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- **The DeviceCommunicationControl password is no longer a constant in
+  `main.cpp`**: it comes from `--dcc-password` and is checked with `common/`'s
+  `PasswordMatches()`; the local `PasswordAccepted()` is gone.
+- **`--help` lists every option the example reads**, `--mode` and
+  `--dcc-password` included (`SetExampleOptionsHelp`).
+- The simulation's console lines start `Simulation:` (was `SIMULATION:`), as
+  in the rest of the series.
+- **The I-Am-Router-To-Network that answers Who-Is-Router-To-Network is
+  broadcast** (cl. 6.4.2), fixed in the stack before 6.1.2: the known gap is
+  gone from README, PICS and `TODO.md`, and `tests/router_test.py` now checks
+  it (on Windows, from the gateway's own TX line).
+- `tests/discovery_test.py` describes the three Network Port checks instead of
+  citing tracker numbers.
+- **README in the series order:** "What is the B-GW (Gateway) profile?", the
+  devices, the scenario (the simulated foreign bus and its register map), what
+  the example supports, and the rest; "Verify" comes before "Wire Tests". The
+  known gaps are summarised under "What this example supports" and
+  described in `TODO.md`, like every other example, instead of in a README
+  section of their own (#9). The README says that the test-only
+  `BGW_SIMULATION_CONTROL_PORT` variable opens a UDP port on 127.0.0.1.
+- **Links to the stack documentation on bacnetstack.com:** the B-GW profile
+  page, every BIBB in the table (GW-EO-B, GW-VN-B and NM-RC-B included),
+  virtual devices and gateways, the routing API, serving property values,
+  DeviceCommunicationControl, building the examples and presets (with what
+  `STACK_OPTION_PROFILE_B_GW` leaves out), troubleshooting and debug logging,
+  the new-device checklist, the property callbacks, the objects API, the
+  Network Port and the `BACnetStack_Tick()` lifecycle. The README's "What is
+  BACnet?" now points to the BACnet primer (#9).
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp`:** sections 1 to 9 are named by what they do. The property
+  callback and DeviceCommunicationControl sections explain the `errorCode`
+  argument here instead of pointing to another repository's `main.cpp`, and
+  the DeviceCommunicationControl comment says what 6.1.2 sends for an unset
+  `errorCode` (SECURITY / password-failure). Nothing points to
+  `docs/colour-table.md`, a file this repository does not have (#9).
+- **Plain words, no internal material:** "Profile Function", "Failure Mode",
+  "BACnet Surface", "Peers" and "Simulation" as a term are replaced with plain
+  words in the code, README, TUTORIAL, PICS, `docs/objects.json`, AGENTS and
+  the Wire Tests; private stack issue links, "at this Stack Pin" and history
+  notes are gone, and `TODO.md` no longer lists internal test-run items. Where
+  the code came from is in AGENTS.md. `docs/plan.md` (a stub) is removed.
+- `common/` 3.7.0 also keeps the device clock it hands the stack
+  (`SetClockOffsetSeconds`, `GetDeviceTime`), for the examples that execute
+  TimeSynchronization; this example does not, so nothing changes here.
+- `wiretest/` (the series' shared test harness) updated from 0.6.0 to 0.7.0. It
+  only adds helpers; the Wire Tests are unchanged.
+- CI: the checkout no longer leaves the access token in `.git/config`
+  (`persist-credentials: false`). The Wire Tests step's comment no longer uses
+  internal terms.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
+
+### Fixed
+
+- **A declined `Object_Name` is described as reading "Object <type>,<instance>"**,
+  as the stack answers at 6.x, not "undefined" (#9). The unused Network Port
+  `APDU_Length` branch is removed: the stack answers it.
+- **A CharacterString that fills the stack's buffer is cut one octet shorter**
+  (`ReturnCharacterString`): the stack holds at most `maxElementCount - 1`
+  octets and refuses a string that fills the whole buffer.
+- **AGENTS.md's Windows run line** read `.<backspace>uild\Release\...`; it is
+  `.\build\Release\...` again.
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4). Both projects (`--mode eo` and `--mode vn`).
+
 ## [2.1.1] - 2026-11-02
 
 Built on CAS BACnet Stack 6.x (`1e7dffe2b`).

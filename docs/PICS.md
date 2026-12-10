@@ -16,7 +16,7 @@ see [README.md](../README.md).
 > bus; **`--mode vn`** (GW-VN-B) is that gateway device plus three VIRTUAL
 > devices (389119, 389120, 389121) on virtual network 100 behind it, one per
 > foreign device. Each mode is a separate claim; where they differ, both are
-> stated. **The foreign bus is Simulation** (`simulation/`, see README) - the
+> stated. **The foreign bus is simulated** (`simulation/`, see README) - the
 > BACnet behaviour described here is real.
 
 ## 1. Product description
@@ -27,13 +27,13 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-GW |
 | **Product Model Number** | CAS BACnet Stack Example - B-GW (virtual devices: `CAS BACnet Stack Example - B-GW (virtual device)`) |
-| **Application Software Version** | 2.1.1 (`APP_VERSION` in `main.cpp`) |
-| **Firmware Revision** | the linked CAS BACnet Stack version (6.0.23.0 at this Stack Pin) |
+| **Application Software Version** | 2.2.0 (`APP_VERSION` in `main.cpp`) |
+| **Firmware Revision** | 6.3.0.0 (the CAS BACnet Stack version) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 |
 
 **Product Description:** a BACnet/IP gateway built on the CAS BACnet Stack.
-It polls three devices on a non-BACnet bus (Simulation in this example: a
+It polls three devices on a non-BACnet bus (simulated in this example: a
 Modbus-style register map per device) and presents each one's measured
 temperature as an Analog Input, its setpoint as a commandable Analog Output
 and its enable as a commandable Binary Output - inside the gateway device
@@ -63,7 +63,7 @@ not a second claim.
 | DM-DCC-B | Device Management - Device Communication Control - B | yes (gateway) | yes (gateway) |
 | GW-EO-B | Gateway - Embedded Objects - B (Annex K.7.2) | **yes** | - |
 | GW-VN-B | Gateway - Virtual Network - B (Annex K.7.1) | - | **yes** - see the gap below |
-| NM-RC-B | Network Management - Router Configuration - B | - | yes (stack's virtual router) - see the gap below |
+| NM-RC-B | Network Management - Router Configuration - B | - | yes (stack's virtual router) |
 
 Annex K.7.1: a GW-VN-B device "appears to the BACnet network as a router as
 described in Annex H" and "shall, at a minimum, support NM-RC-B and DS-RP-B".
@@ -71,15 +71,11 @@ In `--mode vn` the stack's virtual router answers Who-Is-Router-To-Network with
 I-Am-Router-To-Network(100), and routes requests addressed to DNET 100 to the
 virtual devices - **verified on the wire** by `tests/router_test.py`.
 
-**Known gaps (both in the stack; README "Known gaps", TODO.md):**
-
-1. `--mode vn`, Annex H.2.2.1: requests to an OFFLINE foreign device's virtual
-   device should get no answer at all. The stack has no customer export to
-   silence a virtual device, so they are answered from the cache with
-   Reliability = `communication-failure`. (The other half of H.2.2.1 - no I-Am
-   or I-Have on its behalf - is met.)
-2. The I-Am-Router-To-Network answering Who-Is-Router-To-Network is sent to
-   the requester, not with a broadcast MAC address (cl. 6.4.2).
+**Known gap (outside this example; TODO.md):** `--mode vn`, Annex H.2.2.1:
+requests to an OFFLINE foreign device's virtual device should get no answer at
+all. The stack has no customer export to silence a virtual device, so they are
+answered from the cache with Reliability = `communication-failure`. (The other
+half of H.2.2.1 - no I-Am or I-Have on its behalf - is met.)
 
 No other BIBBs are supported - in particular not DS-RPM-B, DS-COV-B, any
 alarm and event (AE-*) BIBB, scheduling, trending, DM-LM-B, or physical
@@ -126,14 +122,13 @@ not listed is rejected. That rejection is part of the profile boundary.
 Segmentation is **supported in both directions**, by the stack, on every
 device - the gateway and, in `--mode vn`, each virtual device
 (`Segmentation_Supported` = `segmented-both`): at `6.x` @ `1e7dffe2b` the
-customer build compiles `STACK_OPTION_SEGMENTATION` in (stack #2992), and this
+customer build compiles `STACK_OPTION_SEGMENTATION` in, and this
 example keeps the stack's defaults - `Max_Segments_Accepted` 16 and
 `APDU_Segment_Timeout` 5000 ms, all read on the wire. Table 12-13 footnote 1:
 "These properties are required if, and shall be present only if, segmentation
 of any kind is supported" - they are not rows in section 7 because its
 generator lists only unconditionally required properties.
-`Max_APDU_Length_Accepted` is 1476 octets, the BACnet/IP maximum. (At the
-previous pin, `e6de4ffd`, every device answered `no-segmentation`.)
+`Max_APDU_Length_Accepted` is 1476 octets, the BACnet/IP maximum.
 
 ## 6. Standard object types supported
 
@@ -306,7 +301,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Changes_Pending | Boolean | stack default, accepted (Generic Boolean default: `false`) | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Device 389119 "Chipkin Example B-GW (Boiler)" - --mode vn only: one VIRTUAL device per slave on virtual network 100 - 389119 "Chipkin Example B-GW (Boiler)", 389120 "... (Air Handler)", 389121 "... (Chiller)" (one entry stands for the three). Added with BACnetStack_AddDeviceToVirtualNetwork; instances fixed (not moved by --deviceID). Its Object_List is itself, the three mapped objects below and its own stack-created Network Port (5). Reached through the gateway with DNET 100, DADR = the 3-octet instance. While its slave is offline it does not answer Who-Is/Who-Has (Annex H.2.2.1); its reads are still answered (a stack gap - README Known gaps). The stack and accepted rows are as for the gateway; its Database_Revision reads 5 (its Object_List size) and stays 5
+### Device 389119 "Chipkin Example B-GW (Boiler)" - --mode vn only: one VIRTUAL device per slave on virtual network 100 - 389119 "Chipkin Example B-GW (Boiler)", 389120 "... (Air Handler)", 389121 "... (Chiller)" (one entry stands for the three). Added with BACnetStack_AddDeviceToVirtualNetwork; instances fixed (not moved by --deviceID). Its Object_List is itself, the three mapped objects below and its own stack-created Network Port (5). Reached through the gateway with DNET 100, DADR = the 3-octet instance. While its slave is offline it does not answer Who-Is/Who-Has (Annex H.2.2.1); its reads are still answered (a stack gap - TODO.md). The stack and accepted rows are as for the gateway; its Database_Revision reads 5 (its Object_List size) and stays 5
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|

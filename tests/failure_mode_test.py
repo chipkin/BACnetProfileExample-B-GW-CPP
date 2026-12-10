@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CC0-1.0
 # Public-domain example code (CC0) - see ../LICENSE.
-"""The Failure Mode: a foreign device stops answering, then comes back.
+"""When it fails: a foreign device stops answering, then comes back.
 
 Slave 3 (Chiller) has its cable pulled on the simulated bus; slaves 1 and 2 stay up.
 

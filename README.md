@@ -15,7 +15,7 @@ gateway Annex L.7.2 allows:
   BACnet device on a virtual network behind the gateway, which acts as a
   router to it (NM-RC-B).
 
-> **The foreign bus is Simulation.** There is no real field bus here: three
+> **The foreign bus is simulated.** There is no real field bus here: three
 > pretend field devices ("slaves") live inside the process
 > ([`simulation/`](simulation/)), each with a small Modbus-style register map,
 > its own poll cycle and response latency, and a sensor that drifts. The
@@ -37,14 +37,14 @@ gateway Annex L.7.2 allows:
 - **[tests/](tests/README.md)** - the Wire Tests that prove the gateway works,
   from outside it, over BACnet/IP.
 
-> **Versions:** this document describes **example v2.1.1**, built and
-> verified against **CAS BACnet Stack 6.0.23** (`6.x` @ `1e7dffe2b`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.6.1**
+> **Versions:** this document describes **example v2.2.0**, built and
+> verified against **CAS BACnet Stack 6.3.0** (`6.x` @ `343774c8d`), at
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.7.0**
 > and `wiretest/` at **v0.6.0**. Running the example prints the first three -
 > if what it prints disagrees with this line, trust the program and check
 > `CHANGELOG.md`.
 
-## What is a B-GW (Gateway) profile?
+## What is the B-GW (Gateway) profile?
 
 **B-GW** (Annex L.7.2, Miscellaneous) is "intended for connecting one or more
 non-BACnet networks into a BACnet internetwork". Annex H.1 describes the ways
@@ -65,37 +65,14 @@ this example demonstrates each one it can:
 | H.2.1.3 | Priority_Array implemented correctly with all 16 entries. | Analog Output / Binary Output. |
 | H.2.1.4 | Never keep a BACnet client waiting on the foreign bus. | Every answer comes from the gateway's cache; the bus is polled asynchronously. |
 | H.2.3.2 (eo) | A communication error shows in Reliability and the FAULT flag; reads still return values. | Kill a slave: Reliability = `communication-failure`, FAULT set, values still read. |
-| H.2.2.1 (vn) | An offline foreign device's virtual device sends no I-Am and stays silent. | No I-Am: done. Silent: **blocked on the stack**, see [Known gaps](#known-gaps). |
+| H.2.2.1 (vn) | An offline foreign device's virtual device sends no I-Am and stays silent. | No I-Am: done. Silent: **blocked on the stack**, see [TODO.md](TODO.md). |
 
-## The foreign bus (Simulation) and its register map
+More: [the B-GW profile](https://bacnetstack.com/documentation/profiles/b-gw/) on
+bacnetstack.com, and [all the profiles](https://bacnetstack.com/profiles/).
+How the stack presents a virtual network and the devices on it (`--mode vn`):
+[virtual devices and gateways](https://bacnetstack.com/documentation/guides/virtual-devices/).
 
-Three slaves, all with the same register map (addresses from 0, Modbus
-convention; temperatures are degrees Celsius x 10, so `652` = 65.2 C):
-
-| Unit | Slave | Poll cycle | Latency | Input register 0 | Holding register 0 | Coil 0 |
-|:---:|---|---:|---:|---|---|---|
-| 1 | Boiler | 500 ms | 20 ms | supply temperature (starts 65.2, drifts) | supply setpoint (65.0) | burner enable (1) |
-| 2 | Air Handler | 700 ms | 45 ms | discharge temperature (13.1, drifts) | discharge setpoint (13.0) | fan enable (1) |
-| 3 | Chiller | 900 ms | 80 ms | chilled-water temperature (7.1, drifts) | chilled-water setpoint (7.0) | compressor enable (0) |
-
-A transaction to a slave that is offline times out after 300 ms; two
-unanswered polls in a row and the gateway declares the slave offline. The
-**`k`** key pulls the Boiler's cable (and plugs it back in) so you can watch
-the Failure Mode.
-
-How each column becomes BACnet:
-
-| Foreign point | BACnet object (`--mode eo`, on Device 389019) | BACnet object (`--mode vn`, on the slave's virtual device) |
-|---|---|---|
-| Unit *n* input register 0 | Analog Input *n* "Bronze *n*" - Present_Value follows the register | Analog Input 1 "Bronze" |
-| Unit *n* holding register 0 | Analog Output *n* "Chartreuse *n*" - commandable; the winning value is written to the register | Analog Output 1 "Chartreuse" |
-| Unit *n* coil 0 | Binary Output *n* "Fuchsia *n*" - commandable; written to the coil | Binary Output 1 "Fuchsia" |
-
-(Instance 1's names are plain "Bronze", "Chartreuse", "Fuchsia", per the
-series colour table.) Every mapped object has Reliability, Status_Flags and a
-Description naming its slave and register.
-
-## The devices this example creates
+## The device this example creates
 
 `--mode eo` (default) - one device:
 
@@ -124,11 +101,9 @@ Device 389121  "Chipkin Example B-GW (Chiller)"        (virtual, network 100, un
     +-- Network Port 1          "Vermilion"            virtual network 100 (created by the stack)
 ```
 
-The B-SS template objects every other example in the series carries (Binary
-Input "Emerald", Multi-State Input "Hot Pink", Multi-State Output "Indigo")
-are **not** here: they would map to nothing, and a profile example's BACnet
-Surface is exactly what the profile needs. Analog Input "Bronze", Analog
-Output "Chartreuse" and Binary Output "Fuchsia" are kept, mapped to the bus.
+The gateway has only the objects the foreign bus maps to, plus its Device and
+Network Port objects: nothing else on the bus would give another object a
+value. Object names follow this series' colour-naming convention.
 
 **Reaching a virtual device.** In `--mode vn` a virtual device shares the
 gateway's UDP socket but lives on network 100, so a client addresses it the
@@ -138,24 +113,67 @@ device instance (`05 EF FF` for 389119). A routing-aware client learns it from
 the I-Am the virtual device answers a Who-Is with (it carries SNET 100 and that
 SADR) - nothing example-specific.
 
+## The scenario: three field devices on a foreign bus, seen from BACnet
+
+### The foreign bus (simulated) and its register map
+
+Three slaves, all with the same register map (addresses from 0, Modbus
+convention; temperatures are degrees Celsius x 10, so `652` = 65.2 C):
+
+| Unit | Slave | Poll cycle | Latency | Input register 0 | Holding register 0 | Coil 0 |
+|:---:|---|---:|---:|---|---|---|
+| 1 | Boiler | 500 ms | 20 ms | supply temperature (starts 65.2, drifts) | supply setpoint (65.0) | burner enable (1) |
+| 2 | Air Handler | 700 ms | 45 ms | discharge temperature (13.1, drifts) | discharge setpoint (13.0) | fan enable (1) |
+| 3 | Chiller | 900 ms | 80 ms | chilled-water temperature (7.1, drifts) | chilled-water setpoint (7.0) | compressor enable (0) |
+
+A transaction to a slave that is offline times out after 300 ms; two
+unanswered polls in a row and the gateway declares the slave offline. The
+**`k`** key pulls the Boiler's cable (and plugs it back in) so you can watch
+what the gateway does when a foreign device stops answering.
+
+How each column becomes BACnet:
+
+| Foreign point | BACnet object (`--mode eo`, on Device 389019) | BACnet object (`--mode vn`, on the slave's virtual device) |
+|---|---|---|
+| Unit *n* input register 0 | Analog Input *n* "Bronze *n*" - Present_Value follows the register | Analog Input 1 "Bronze" |
+| Unit *n* holding register 0 | Analog Output *n* "Chartreuse *n*" - commandable; the winning value is written to the register | Analog Output 1 "Chartreuse" |
+| Unit *n* coil 0 | Binary Output *n* "Fuchsia *n*" - commandable; written to the coil | Binary Output 1 "Fuchsia" |
+
+(Instance 1's names are plain "Bronze", "Chartreuse", "Fuchsia".) Every
+mapped object has Reliability, Status_Flags and a Description naming its slave
+and register. BACnet reads are answered from the gateway's cache of the bus,
+never by waiting on it. More:
+[serving property values](https://bacnetstack.com/documentation/using-the-stack/serving-property-values/)
+on bacnetstack.com.
+
 ## What this example supports
 
 ### BIBBs (BACnet Interoperability Building Blocks)
 
 | BIBB | Description | `--mode eo` | `--mode vn` |
 |------|-------------|:---------:|:---------:|
-| DS-RP-B | Data Sharing - ReadProperty - B | ✅ | ✅ |
-| DS-WP-B | Data Sharing - WriteProperty - B | ✅ | ✅ (on the virtual devices' outputs) |
-| DM-DDB-B | Device Management - Dynamic Device Binding - B | ✅ | ✅ |
-| DM-DOB-B | Device Management - Dynamic Object Binding - B | ✅ | ✅ |
-| DM-DCC-B | Device Management - Device Communication Control - B | ✅ (gateway) | ✅ (gateway) |
-| GW-EO-B | Gateway - Embedded Objects - B | ✅ | - |
-| GW-VN-B | Gateway - Virtual Network - B | - | ✅ (one gap: [Known gaps](#known-gaps)) |
-| NM-RC-B | Network Management - Router Configuration - B | - | ✅ Who-Is-Router-To-Network answered, verified on the wire (one stack gap: [Known gaps](#known-gaps)) |
+| [DS-RP-B](https://bacnetstack.com/documentation/bibbs/ds-rp-b/) | Data Sharing - ReadProperty - B | ✅ | ✅ |
+| [DS-WP-B](https://bacnetstack.com/documentation/bibbs/ds-wp-b/) | Data Sharing - WriteProperty - B | ✅ | ✅ (on the virtual devices' outputs) |
+| [DM-DDB-B](https://bacnetstack.com/documentation/bibbs/dm-ddb-b/) | Device Management - Dynamic Device Binding - B | ✅ | ✅ |
+| [DM-DOB-B](https://bacnetstack.com/documentation/bibbs/dm-dob-b/) | Device Management - Dynamic Object Binding - B | ✅ | ✅ |
+| [DM-DCC-B](https://bacnetstack.com/documentation/bibbs/dm-dcc-b/) | Device Management - Device Communication Control - B | ✅ (gateway) | ✅ (gateway) |
+| [GW-EO-B](https://bacnetstack.com/documentation/bibbs/gw-eo-b/) | Gateway - Embedded Objects - B | ✅ | - |
+| [GW-VN-B](https://bacnetstack.com/documentation/bibbs/gw-vn-b/) | Gateway - Virtual Network - B | - | ✅ (one gap, see below) |
+| [NM-RC-B](https://bacnetstack.com/documentation/bibbs/nm-rc-b/) | Network Management - Router Configuration - B | - | ✅ Who-Is-Router-To-Network answered (broadcast), verified on the wire |
 
 ✅ here means **proved by a Wire Test** ([tests/](tests/README.md)), not read
 from source. DeviceCommunicationControl is answered by the gateway only; the
 virtual devices do not claim it.
+
+One gap is outside this example, and it is reported as `[KNOWN GAP]` on
+every Wire Test run; [TODO.md](TODO.md) has the details:
+
+- **`--mode vn`: an offline virtual device is not silent (Annex H.2.2.1).**
+  The clause asks the gateway to "remain silent" to requests directed to an
+  offline foreign device. The stack has no customer export to silence a
+  virtual device, so the example stops its I-Am / I-Have (that part of
+  H.2.2.1 works) and keeps answering reads from the cache with Reliability =
+  `communication-failure` and the FAULT flag set - honest, but not silence.
 
 This example does not implement DM-LM-B, physical inter-datalink routing (that
 is B-RTR), alarming, scheduling or trending. Annex H.2.3.2 says a gateway
@@ -173,26 +191,25 @@ not shown here; the fault is visible in Reliability and Status_Flags.
 | Who-Has / I-Have | Same as Who-Is. |
 | Who-Is-Router-To-Network | `--mode vn`: answered with I-Am-Router-To-Network(100) by the stack's virtual router. |
 
-## Known gaps
+The DeviceCommunicationControl password is empty (any request is accepted)
+unless the example is started with `--dcc-password <text>`.
 
-Both are in the CAS BACnet Stack, not this example; each is reported as
-`[KNOWN GAP]` on every Wire Test run and listed in [TODO.md](TODO.md).
+More: [DeviceCommunicationControl](https://bacnetstack.com/documentation/using-the-stack/device-communication-control/)
+and the [routing API](https://bacnetstack.com/documentation/api-reference/routing/)
+(virtual networks and the devices on them) on bacnetstack.com.
 
-1. **`--mode vn`: an offline virtual device is not silent (Annex H.2.2.1) -
-   blocked on the stack.** H.2.2.1: communication timeouts "shall not result
-   in the gateway returning an error, abort, or reject PDU in response to
-   BACnet requests directed to the non-BACnet device. Instead, the gateway
-   shall remain silent." The stack has no customer export to silence a virtual
-   device: `BACnetStack_RemoveDevice` is one-way (the instance can never be
-   added back), and disabling ReadProperty answers with a Reject - an answer.
-   What the example does today: it stops the virtual device's I-Am/I-Have
-   (that part of H.2.2.1 works) and keeps answering reads from the cache with
-   Reliability = `communication-failure` and the FAULT flag set - honest, but
-   not the silence the clause asks for.
-2. **I-Am-Router-To-Network is sent unicast.** Cl. 6.4.2 says it shall
-   "always be transmitted with a broadcast MAC address"; the stack's answer to
-   Who-Is-Router-To-Network goes back to the requester only (the same stack
-   defect B-RTR reports). The content - network 100 - is correct.
+### Object types
+
+| Object type | `--mode eo` | `--mode vn` |
+|-------------|-------------|-------------|
+| Device | 389019 | 389019 (the gateway), 389119-389121 (virtual) |
+| Analog Input | 1, 2, 3 on the gateway | 1 on each virtual device |
+| Analog Output | 1, 2, 3 on the gateway | 1 on each virtual device |
+| Binary Output | 1, 2, 3 on the gateway | 1 on each virtual device |
+| Network Port | 1 | 1 and 2 on the gateway, 1 on each virtual device |
+
+Every required property of every object, and who answers it, is in
+[docs/PICS.md](docs/PICS.md).
 
 ## Requires the CAS BACnet Stack (licensed product)
 
@@ -218,15 +235,16 @@ This is a **self-contained** project. It ships:
 - `main.cpp` - the gateway: its objects, its cache of the foreign bus, the poll
   scheduler and write-through, and the BACnet callbacks that answer from the cache.
 - `ForeignBus.h` - **the seam** between the gateway and the non-BACnet network.
-- `simulation/` - **Simulation**, not part of the product: the pretend field
+- `simulation/` - the **simulation**, not part of the product: the pretend field
   bus (`SimulatedForeignBus.cpp`, which implements `ForeignBus.h`) and the
   Wire Tests' test-only control socket (`SimulationControl.cpp`). A real
   product deletes this folder and implements `ForeignBus.h` with its own driver.
-- `tests/` - the Wire Tests; `wiretest/` - the series' shared Wiretest Harness
-  they are written against (vendored, like `common/`).
+- `tests/` - the [Wire Tests](#wire-tests); `wiretest/` - the shared Python
+  harness they are written against (vendored, like `common/`).
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `CMakeLists.txt` - the build, the same on Windows, Linux, and macOS.
 - `docs/PICS.md` - the conformance statement.
+- `TODO.md` - known gaps and open limits.
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack as a git submodule**
   (private; requires a license - see above). Its sources are compiled into the
   executable, so there is no library or DLL to build, ship, or install.
@@ -272,6 +290,14 @@ first - the build needs the stack submodule.
 If your CAS BACnet Stack lives somewhere other than the bundled submodule, point
 CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
 
+More: [Building the examples](https://bacnetstack.com/documentation/getting-started/building-the-examples/)
+and [stack presets](https://bacnetstack.com/documentation/configuration/presets/)
+on bacnetstack.com. This example builds with the stack's default options. For a
+smaller build, the `STACK_OPTION_PROFILE_B_GW` preset turns on virtual networks,
+but not DeviceCommunicationControl, which this example also uses: define
+`STACK_OPTION_DM_DCC_DEVICE_COMMUNICATION_CONTROL` as well, and choose its
+object types (Analog Input, Analog Output and Binary Output) yourself.
+
 ## Run
 
 ```bash
@@ -286,9 +312,9 @@ CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
 Expected output (`--mode eo`):
 
 ```
-BACnet B-GW (Gateway) Example - C++ v2.1.1
-CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.6.1
+BACnet B-GW (Gateway) Example - C++ v2.2.0
+CAS BACnet Stack version: 6.3.0.0
+Common helper (common/) version: 3.7.0
 Mode: eo - GW-EO-B, the slaves' data as objects in the gateway
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
@@ -306,7 +332,9 @@ firewall.
 > **A red `Error:` line about a UUID not being set for a BACnet/SC datalink
 > is expected and is not your bug** - the stack starts a BACnet/SC datalink
 > this BACnet/IP-only example never configures. [TUTORIAL.md](TUTORIAL.md#troubleshooting)
-> explains this and other benign start-up messages.
+> explains this and other benign start-up messages. More: [Troubleshooting](https://bacnetstack.com/documentation/getting-started/troubleshooting/)
+> and [debug logging](https://bacnetstack.com/documentation/using-the-stack/debug-logging/)
+> on bacnetstack.com.
 
 ### Command-line options
 
@@ -316,12 +344,16 @@ firewall.
 | `--port <n>` | `47808` | UDP port for Network Port 1 (Vermilion). |
 | `--deviceID <n>` | `389019` | The GATEWAY's instance. **Does not move the virtual devices** (`389119`-`389121`). |
 | `--deviceName <text>` | `Chipkin Example B-GW` | The GATEWAY Device's `Object_Name`: 1..255 bytes, no control characters. It must be unique across the BACnet internetwork, so give every unit its own - BACnet requires it to be configurable, like the instance. In `--mode vn` the virtual devices' names are built from it (`<name> (Boiler)` and so on). An invalid value prints a warning and keeps the default. |
+| `--dcc-password <text>` | `""` (none) | The DeviceCommunicationControl password. Empty: any request is accepted. It crosses the wire in plaintext: a guard against accidents, not a security boundary. |
 | `--xml` | off | Print every received and sent BACnet message as an indented XML block instead of a one-line summary - very verbose, for protocol debugging. |
 | `--help`, `-h` | - | Show usage and exit. |
 | `--version` | - | Print the example, stack, and `common/` helper versions, then exit. |
 
-The DeviceCommunicationControl password is the `DCC_PASSWORD` constant in
-`main.cpp` (empty: any request is accepted), not a command-line option.
+**Test-only environment variable.** When `BGW_SIMULATION_CONTROL_PORT` names a
+port, the gateway also **opens that UDP port on 127.0.0.1**: the Wire Tests use
+it to drive the simulated field devices. It changes nothing the gateway does on
+the BACnet network. Leave it unset; a real product deletes it with
+`simulation/`.
 
 ### Interactive commands
 
@@ -330,40 +362,10 @@ The DeviceCommunicationControl password is the `DCC_PASSWORD` constant in
 | `h` | Show the version information and the command list. |
 | `q` | Quit. |
 | up / down arrow | Nudge the **simulated** Boiler's sensor by +/-1.1 C; Analog Input 1 follows on the next poll. |
-| `k` | Kill / revive the **simulated** Boiler (slave 1) - its objects go to fault, then recover (`common/` 3.1.0). |
+| `k` | Kill / revive the **simulated** Boiler (slave 1) - its objects go to fault, then recover. |
 | `r` | `--mode vn`: re-broadcast I-Am-Router-To-Network(100). `--mode eo` is not a router: re-sends the gateway's I-Am. |
 
-## Wire Tests
-
-The proof that the gateway does its job is automated, and runs in CI after the
-smoke test (Linux). Python 3, standard library only:
-
-```bash
-python3 tests/run_wire_tests.py --exe build/BACnetExampleBGW
-```
-
-It runs each script below in **both** modes and ends with
-`ALL WIRE TESTS PASSED`. The tests drive the gateway over BACnet/IP like any
-client, and drive the simulated bus through a test-only control socket that
-is switched on by an environment variable (`BGW_SIMULATION_CONTROL_PORT`) -
-never by a command-line option, because it changes nothing the gateway does on
-the BACnet network. [tests/README.md](tests/README.md) has every check, and
-the record of each one failing when its feature is removed.
-
-| Script | What it proves |
-|---|---|
-| `discovery_test.py` | Discovery the way a client does it: Who-Is gets the gateway's I-Am, and every property of every object of the gateway's own Device (eo: 11 objects; vn: 3 - the slaves' virtual devices are walked by `mapping_test.py`) reads as a value. |
-| `mapping_test.py` | The BACnet Surface is exactly the mapped objects (Object_List sizes); Analog Input follows its input register; WriteProperty to Analog Output reaches the holding register at the winning priority; relinquishing every slot falls back to Relinquish_Default; a value the register cannot hold is refused; Binary Output reaches the coil; all 16 Priority_Array entries. |
-| `failure_mode_test.py` | Kill a slave: eo - Reliability `communication-failure` + FAULT on its three objects (only its), values still read, writes still accepted and delivered after revive; vn - no I-Am for its virtual device. Revive: everything recovers. |
-| `router_test.py` | vn: Who-Is-Router-To-Network gets I-Am-Router-To-Network(100); a ReadProperty routed to DNET 100 reaches a virtual device and comes back with SNET 100. eo (the control): no router answer at all, while the gateway still answers a ReadProperty. |
-
-Last local run (2026-11-01, v2.1.1, stack `6.x` @ `1e7dffe2b`, `common/` 3.6.1,
-`wiretest/` 0.6.0): Windows, MSVC build - eo 17/17, 24/24, 15/15, 2/2; vn
-9/9, 27/27, 19/19, 9/9 (router vn is 9/9 on Windows: its broadcast control needs
-POSIX capture). `ALL WIRE TESTS PASSED`, with the two [Known gaps](#known-gaps)
-reported.
-
-## Verify by hand
+## Verify
 
 With a BACnet client such as the
 [CAS BACnet Explorer](https://store.chipkin.com/products/tools/cas-bacnet-explorer)
@@ -385,68 +387,100 @@ With a BACnet client such as the
 For a property-by-property review against the conformance statement, see
 [TUTORIAL.md](TUTORIAL.md).
 
+## Wire Tests
+
+The **Wire Tests** are the checks above, automated: Python scripts that start the
+example and act as a BACnet client, talking to it over BACnet/IP (UDP) from
+outside, as a real controller would. They drive the simulated bus through the
+test-only control socket (see [Command-line options](#command-line-options)).
+Python 3 standard library only:
+
+```bash
+python3 tests/run_wire_tests.py --exe build/BACnetExampleBGW          # Linux/macOS
+python tests\run_wire_tests.py --exe build\Release\BACnetExampleBGW.exe   # Windows
+```
+
+It runs each script below in **both** modes and ends with
+`ALL WIRE TESTS PASSED`. CI runs it on Linux after the smoke test.
+[tests/README.md](tests/README.md) has every check, and the record of each one
+failing when its feature is removed.
+
+| Script | What it proves |
+|---|---|
+| `discovery_test.py` | Discovery the way a client does it: Who-Is gets the gateway's I-Am, and every property of every object of the gateway's own Device (eo: 11 objects; vn: 3 - the slaves' virtual devices are walked by `mapping_test.py`) reads as a value. |
+| `mapping_test.py` | **What a B-GW is for.** The gateway has exactly the mapped objects (Object_List sizes); Analog Input follows its input register; WriteProperty to Analog Output reaches the holding register at the winning priority; relinquishing every slot falls back to Relinquish_Default; a value the register cannot hold is refused; Binary Output reaches the coil; all 16 Priority_Array entries. |
+| `failure_mode_test.py` | **When it fails.** Kill a slave: eo - Reliability `communication-failure` + FAULT on its three objects (only its), values still read, writes still accepted and delivered after revive; vn - no I-Am for its virtual device. Revive: everything recovers. |
+| `router_test.py` | vn: Who-Is-Router-To-Network gets I-Am-Router-To-Network(100), broadcast; a ReadProperty routed to DNET 100 reaches a virtual device and comes back with SNET 100. eo (the control): no router answer at all, while the gateway still answers a ReadProperty. |
+| `dcc_test.py` | DeviceCommunicationControl with `--dcc-password`: a wrong or missing password gets SECURITY / PASSWORD_FAILURE, the deprecated DISABLE is refused, DISABLE_INITIATION and ENABLE with the right password are accepted and the gateway keeps answering; started without a password, none is required. |
+
+Last local run (2026-11-01, v2.1.1, stack `6.x` @ `1e7dffe2b`, `common/` 3.6.1,
+`wiretest/` 0.6.0): Windows, MSVC build - eo 17/17, 24/24, 15/15, 2/2; vn
+9/9, 27/27, 19/19, 9/9 (router vn is 9/9 on Windows: its broadcast control needs
+POSIX capture). `ALL WIRE TESTS PASSED`, with the known gaps
+([TODO.md](TODO.md)) reported.
+
 ## The BACnet profile example series
 
-<!-- PROFILE-TABLE:BEGIN (generated from cas-bacnet-stack-examples/docs/profile-table.md - do not edit here) -->
-There is one example repository per standardized device profile in ASHRAE 135-2024 Annex L. An example marked ⛔ is blocked: the stack cannot yet perform that profile's function through its customer interface, and the example's README says what it does today. Pick the profile your device claims, then the language you build in. "Ask" means the example hasn't been built yet for that language - [contact Chipkin](https://store.chipkin.com/contact-us) if you need one.
+<!-- PROFILE-TABLE:BEGIN (the same table is in every example repository: change them all together) -->
+There is one example repository per standardized device profile in ASHRAE 135-2024 Annex L. An example marked ⛔ is blocked: the stack cannot yet perform that profile's function through its public API, and the example's README says what it does today. Pick the profile your device claims, then the language you build in. "Ask" means the example hasn't been built yet for that language - [contact Chipkin](https://store.chipkin.com/contact-us) if you need one.
 
 ### Controllers (Annex L.4)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-SS** Smart Sensor | [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) | [B-SS-Node](https://github.com/chipkin/BACnetProfileExample-B-SS-Node) | [B-SS-CS](https://github.com/chipkin/BACnetProfileExample-B-SS-CS) | [B-SS-Rust](https://github.com/chipkin/BACnetProfileExample-B-SS-Rust) | [B-SS-Python](https://github.com/chipkin/BACnetProfileExample-B-SS-Python) | [B-SS-Go](https://github.com/chipkin/BACnetProfileExample-B-SS-Go) |
-| **B-SA** Smart Actuator | [B-SA-CPP](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ASC** Application Specific Controller | [B-ASC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ASC-CPP) | [B-ASC-Node](https://github.com/chipkin/BACnetProfileExample-B-ASC-Node) | Ask | Ask | Ask | Ask |
-| **B-AAC** Advanced Application Controller | [B-AAC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AAC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-BC** Building Controller | [B-BC-CPP](https://github.com/chipkin/BACnetProfileExample-B-BC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-SS**](https://bacnetstack.com/documentation/profiles/b-ss/) Smart Sensor | [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) | [B-SS-Node](https://github.com/chipkin/BACnetProfileExample-B-SS-Node) | [B-SS-CS](https://github.com/chipkin/BACnetProfileExample-B-SS-CS) | [B-SS-Rust](https://github.com/chipkin/BACnetProfileExample-B-SS-Rust) | [B-SS-Python](https://github.com/chipkin/BACnetProfileExample-B-SS-Python) | [B-SS-Go](https://github.com/chipkin/BACnetProfileExample-B-SS-Go) |
+| [**B-SA**](https://bacnetstack.com/documentation/profiles/b-sa/) Smart Actuator | [B-SA-CPP](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ASC**](https://bacnetstack.com/documentation/profiles/b-asc/) Application Specific Controller | [B-ASC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ASC-CPP) | [B-ASC-Node](https://github.com/chipkin/BACnetProfileExample-B-ASC-Node) | Ask | Ask | Ask | Ask |
+| [**B-AAC**](https://bacnetstack.com/documentation/profiles/b-aac/) Advanced Application Controller | [B-AAC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AAC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-BC**](https://bacnetstack.com/documentation/profiles/b-bc/) Building Controller | [B-BC-CPP](https://github.com/chipkin/BACnetProfileExample-B-BC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Life safety controllers (Annex L.5)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LSC** Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ALSC** Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LSC**](https://bacnetstack.com/documentation/profiles/b-lsc/) Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ALSC**](https://bacnetstack.com/documentation/profiles/b-alsc/) Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Access control controllers (Annex L.6)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-ACC** Access Control Controller | [B-ACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACC-CPP) ⛔ blocked on [stack #2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150), [#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044) | Ask | Ask | Ask | Ask | Ask |
-| **B-AACC** Advanced Access Control Controller | [B-AACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AACC-CPP) ⛔ blocked on [stack #2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150), [#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACC**](https://bacnetstack.com/documentation/profiles/b-acc/) Access Control Controller | [B-ACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACC-CPP) ⛔ blocked on stack #2150, #2044 | Ask | Ask | Ask | Ask | Ask |
+| [**B-AACC**](https://bacnetstack.com/documentation/profiles/b-aacc/) Advanced Access Control Controller | [B-AACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AACC-CPP) ⛔ blocked on stack #2150, #2044 | Ask | Ask | Ask | Ask | Ask |
 
 ### Lighting controllers (Annex L.11)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LD** Lighting Device | [B-LD-CPP](https://github.com/chipkin/BACnetProfileExample-B-LD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-LS** Lighting Supervisor | [B-LS-CPP](https://github.com/chipkin/BACnetProfileExample-B-LS-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LD**](https://bacnetstack.com/documentation/profiles/b-ld/) Lighting Device | [B-LD-CPP](https://github.com/chipkin/BACnetProfileExample-B-LD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LS**](https://bacnetstack.com/documentation/profiles/b-ls/) Lighting Supervisor | [B-LS-CPP](https://github.com/chipkin/BACnetProfileExample-B-LS-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Elevator controllers (Annex L.13)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-EM** Elevator Monitor | [B-EM-CPP](https://github.com/chipkin/BACnetProfileExample-B-EM-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-EC** Elevator Controller | [B-EC-CPP](https://github.com/chipkin/BACnetProfileExample-B-EC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-AEC** Advanced Elevator Controller | [B-AEC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AEC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-EM**](https://bacnetstack.com/documentation/profiles/b-em/) Elevator Monitor | [B-EM-CPP](https://github.com/chipkin/BACnetProfileExample-B-EM-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-EC**](https://bacnetstack.com/documentation/profiles/b-ec/) Elevator Controller | [B-EC-CPP](https://github.com/chipkin/BACnetProfileExample-B-EC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-AEC**](https://bacnetstack.com/documentation/profiles/b-aec/) Advanced Elevator Controller | [B-AEC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AEC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Authentication and authorization (Annex L.14)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-AS** Authorization Server | [B-AS-CPP](https://github.com/chipkin/BACnetProfileExample-B-AS-CPP) ⛔ blocked on [stack #2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043) | Ask | Ask | Ask | Ask | Ask |
+| [**B-AS**](https://bacnetstack.com/documentation/profiles/b-as/) Authorization Server | [B-AS-CPP](https://github.com/chipkin/BACnetProfileExample-B-AS-CPP) ⛔ blocked on stack #2043 | Ask | Ask | Ask | Ask | Ask |
 
 ### Miscellaneous (Annex L.7, combinable with any one family)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-BBMD** Broadcast Management Device | [B-BBMD-CPP](https://github.com/chipkin/BACnetProfileExample-B-BBMD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ACDC** Access Control Door Controller | [B-ACDC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACDC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ACCR** Access Control Credential Reader | [B-ACCR-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACCR-CPP) ⛔ blocked on [stack #3934](https://github.com/chipkin/cas-bacnet-stack/issues/3934) | Ask | Ask | Ask | Ask | Ask |
-| **B-RTR** Router | [B-RTR-CPP](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-GW** Gateway | [B-GW-CPP](https://github.com/chipkin/BACnetProfileExample-B-GW-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-DAP** Device Address Proxy | [B-DAP-CPP](https://github.com/chipkin/BACnetProfileExample-B-DAP-CPP) ⛔ blocked on [stack #2032](https://github.com/chipkin/cas-bacnet-stack/issues/2032) | Ask | Ask | Ask | Ask | Ask |
-| **B-SCHUB** BACnet/SC Hub | [B-SCHUB-CPP](https://github.com/chipkin/BACnetProfileExample-B-SCHUB-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-GENERAL** General device (Annex L.8) | *(satisfied by every example above)* | — | — | — | — | — |
+| [**B-BBMD**](https://bacnetstack.com/documentation/profiles/b-bbmd/) Broadcast Management Device | [B-BBMD-CPP](https://github.com/chipkin/BACnetProfileExample-B-BBMD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACDC**](https://bacnetstack.com/documentation/profiles/b-acdc/) Access Control Door Controller | [B-ACDC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACDC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACCR**](https://bacnetstack.com/documentation/profiles/b-accr/) Access Control Credential Reader | [B-ACCR-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACCR-CPP) ⛔ blocked on stack #3934 | Ask | Ask | Ask | Ask | Ask |
+| [**B-RTR**](https://bacnetstack.com/documentation/profiles/b-rtr/) Router | [B-RTR-CPP](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-GW**](https://bacnetstack.com/documentation/profiles/b-gw/) Gateway | [B-GW-CPP](https://github.com/chipkin/BACnetProfileExample-B-GW-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-DAP**](https://bacnetstack.com/documentation/profiles/b-dap/) Device Address Proxy | [B-DAP-CPP](https://github.com/chipkin/BACnetProfileExample-B-DAP-CPP) ⛔ blocked on stack #2032 | Ask | Ask | Ask | Ask | Ask |
+| [**B-SCHUB**](https://bacnetstack.com/documentation/profiles/b-schub/) BACnet/SC Hub | [B-SCHUB-CPP](https://github.com/chipkin/BACnetProfileExample-B-SCHUB-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-GENERAL**](https://bacnetstack.com/documentation/profiles/b-general/) General device (Annex L.8) | *(satisfied by every example above)* | — | — | — | — | — |
 
 ### Operator interfaces and workstations (Annex L.1–L.3, L.9–L.10, L.12)
 
@@ -454,25 +488,25 @@ Client-side profiles.
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-OD** Operator Display | [B-OD-CPP](https://github.com/chipkin/BACnetProfileExample-B-OD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-OWS** Operator Workstation | planned | — | — | — | — | — |
-| **B-AWS** Advanced Operator Workstation | planned | — | — | — | — | — |
-| **B-XAWS** Extended Advanced Operator Workstation | planned | — | — | — | — | — |
-| **B-LSAP** Life Safety Annunciator Panel | planned | — | — | — | — | — |
-| **B-LSWS** Life Safety Workstation | planned | — | — | — | — | — |
-| **B-ALSWS** Advanced Life Safety Workstation | planned | — | — | — | — | — |
-| **B-ACSD** Access Control Security Display | planned | — | — | — | — | — |
-| **B-ACWS** Access Control Workstation | planned | — | — | — | — | — |
-| **B-AACWS** Advanced Access Control Workstation | planned | — | — | — | — | — |
-| **B-LOD** Lighting Operator Display | planned | — | — | — | — | — |
-| **B-ALWS** Advanced Lighting Workstation | planned | — | — | — | — | — |
-| **B-LCS** Lighting Control Station | planned | — | — | — | — | — |
-| **B-ALCS** Advanced Lighting Control Station | planned | — | — | — | — | — |
-| **B-ED** Elevator Display | planned | — | — | — | — | — |
-| **B-EWS** Elevator Workstation | planned | — | — | — | — | — |
-| **B-AEWS** Advanced Elevator Workstation | planned | — | — | — | — | — |
+| [**B-OD**](https://bacnetstack.com/documentation/profiles/b-od/) Operator Display | [B-OD-CPP](https://github.com/chipkin/BACnetProfileExample-B-OD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-OWS**](https://bacnetstack.com/documentation/profiles/b-ows/) Operator Workstation | planned | — | — | — | — | — |
+| [**B-AWS**](https://bacnetstack.com/documentation/profiles/b-aws/) Advanced Operator Workstation | planned | — | — | — | — | — |
+| [**B-XAWS**](https://bacnetstack.com/documentation/profiles/b-xaws/) Extended Advanced Operator Workstation | planned | — | — | — | — | — |
+| [**B-LSAP**](https://bacnetstack.com/documentation/profiles/b-lsap/) Life Safety Annunciator Panel | planned | — | — | — | — | — |
+| [**B-LSWS**](https://bacnetstack.com/documentation/profiles/b-lsws/) Life Safety Workstation | planned | — | — | — | — | — |
+| [**B-ALSWS**](https://bacnetstack.com/documentation/profiles/b-alsws/) Advanced Life Safety Workstation | planned | — | — | — | — | — |
+| [**B-ACSD**](https://bacnetstack.com/documentation/profiles/b-acsd/) Access Control Security Display | planned | — | — | — | — | — |
+| [**B-ACWS**](https://bacnetstack.com/documentation/profiles/b-acws/) Access Control Workstation | planned | — | — | — | — | — |
+| [**B-AACWS**](https://bacnetstack.com/documentation/profiles/b-aacws/) Advanced Access Control Workstation | planned | — | — | — | — | — |
+| [**B-LOD**](https://bacnetstack.com/documentation/profiles/b-lod/) Lighting Operator Display | planned | — | — | — | — | — |
+| [**B-ALWS**](https://bacnetstack.com/documentation/profiles/b-alws/) Advanced Lighting Workstation | planned | — | — | — | — | — |
+| [**B-LCS**](https://bacnetstack.com/documentation/profiles/b-lcs/) Lighting Control Station | planned | — | — | — | — | — |
+| [**B-ALCS**](https://bacnetstack.com/documentation/profiles/b-alcs/) Advanced Lighting Control Station | planned | — | — | — | — | — |
+| [**B-ED**](https://bacnetstack.com/documentation/profiles/b-ed/) Elevator Display | planned | — | — | — | — | — |
+| [**B-EWS**](https://bacnetstack.com/documentation/profiles/b-ews/) Elevator Workstation | planned | — | — | — | — | — |
+| [**B-AEWS**](https://bacnetstack.com/documentation/profiles/b-aews/) Advanced Elevator Workstation | planned | — | — | — | — | — |
 
-⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
+⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L, and each profile's page on <https://bacnetstack.com/profiles/>. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
 <!-- PROFILE-TABLE:END -->
 
 ## References
@@ -480,13 +514,14 @@ Client-side profiles.
 - **ANSI/ASHRAE Standard 135** (BACnet) - the protocol standard. Object model
   (Clause 12), services (Clause 15), BACnet/IP (Annex J), device profiles
   (Annex L). Purchase / preview via the [ASHRAE store](https://www.ashrae.org/technical-resources/standards-and-guidelines).
-- **What is BACnet?** - Chipkin's introduction:
-  <https://docs.chipkin.com/protocols/bacnet/>.
-- **CAS BACnet Stack** - product page and documentation:
+- **What is BACnet?** - the BACnet primer:
+  <https://bacnetstack.com/documentation/getting-started/bacnet-primer/>.
+- **CAS BACnet Stack documentation** - <https://bacnetstack.com/documentation/>.
+- **CAS BACnet Stack** - product page:
   <https://store.chipkin.com/services/stacks/bacnet-stack>.
 - **CAS BACnet Explorer** - client for testing this device:
   <https://store.chipkin.com/products/tools/cas-bacnet-explorer>.
 - **Shared helper used by this example** - [`common/README.md`](common/README.md).
 
 See also [TUTORIAL.md](TUTORIAL.md), [docs/PICS.md](docs/PICS.md),
-[CHANGELOG.md](CHANGELOG.md), and [AGENTS.md](AGENTS.md).
+[CHANGELOG.md](CHANGELOG.md) and [TODO.md](TODO.md) (known gaps).
