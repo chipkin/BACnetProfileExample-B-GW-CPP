@@ -1,8 +1,8 @@
 {
   "defaults": {
     "selectionCounts": {
-      "catalog": 1723,
-      "selected": 91
+      "catalog": 1739,
+      "selected": 92
     },
     "tests": [
       "btl-1351-7-1-1",
@@ -54,6 +54,7 @@
       "btl-1351-9-24-1-4",
       "btl-1351-9-24-1-9",
       "btl-1351-9-24-1-10",
+      "btl-1351-7-3-2-46-1-2-verify-network-configuration-through-network-port-object-test",
       "btl-1351-10-2-9",
       "btl-1351-10-2-10",
       "btl-1351-10-2-11",
