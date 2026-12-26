@@ -38,7 +38,7 @@ gateway Annex L.7.2 allows:
   from outside it, over BACnet/IP.
 
 > **Versions:** this document describes **example v2.2.0**, built and
-> verified against **CAS BACnet Stack 6.3.0** (`6.x` @ `343774c8d`), at
+> verified against **CAS BACnet Stack 6.4.0** (`6.x` @ `1cafa459b`), at
 > **Protocol_Revision 30**, with the vendored `common/` helper at **v3.7.0**
 > and `wiretest/` at **v0.6.0**. Running the example prints the first three -
 > if what it prints disagrees with this line, trust the program and check
@@ -313,7 +313,7 @@ Expected output (`--mode eo`):
 
 ```
 BACnet B-GW (Gateway) Example - C++ v2.2.0
-CAS BACnet Stack version: 6.3.0.0
+CAS BACnet Stack version: 6.4.0.0
 Common helper (common/) version: 3.7.0
 Mode: eo - GW-EO-B, the slaves' data as objects in the gateway
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
